@@ -46,6 +46,7 @@ class _FeedFollowListScreenState extends State<FeedFollowListScreen> {
     super.initState();
     widget.api.session.addListener(_sessionChanged);
     widget.api.profileChanges.addListener(_profileChanged);
+    widget.api.followChanges.addListener(_followChanged);
     _load(reset: true);
   }
 
@@ -55,8 +56,10 @@ class _FeedFollowListScreenState extends State<FeedFollowListScreen> {
     if (oldWidget.api != widget.api) {
       oldWidget.api.session.removeListener(_sessionChanged);
       oldWidget.api.profileChanges.removeListener(_profileChanged);
+      oldWidget.api.followChanges.removeListener(_followChanged);
       widget.api.session.addListener(_sessionChanged);
       widget.api.profileChanges.addListener(_profileChanged);
+      widget.api.followChanges.addListener(_followChanged);
     }
     if (oldWidget.api != widget.api ||
         oldWidget.userId != widget.userId ||
@@ -69,6 +72,7 @@ class _FeedFollowListScreenState extends State<FeedFollowListScreen> {
   void dispose() {
     widget.api.session.removeListener(_sessionChanged);
     widget.api.profileChanges.removeListener(_profileChanged);
+    widget.api.followChanges.removeListener(_followChanged);
     super.dispose();
   }
 
@@ -79,6 +83,43 @@ class _FeedFollowListScreenState extends State<FeedFollowListScreen> {
   }
 
   void _profileChanged() => _load(reset: true);
+
+  void _followChanged() {
+    final change = widget.api.followChanges.value;
+    if (change == null) return;
+    setState(() {
+      for (final user in _users) {
+        if (user['id'] == change.userId) {
+          user['isFollowing'] = change.isFollowing;
+        }
+      }
+      final ownFollowing =
+          widget.following &&
+          widget.ownProfile &&
+          (change.viewerId == null || change.viewerId == widget.userId);
+      final targetFollowers =
+          !widget.following && widget.userId == change.userId;
+      final id = ownFollowing
+          ? change.userId
+          : targetFollowers
+          ? change.viewerId
+          : null;
+      if (id == null) return;
+      if (!change.isFollowing) {
+        _removed.add(id);
+        _users.removeWhere((user) => user['id'] == id);
+      } else {
+        _removed.remove(id);
+        final profile = ownFollowing ? change.profile : change.viewerProfile;
+        if (profile != null && !_users.any((user) => user['id'] == id)) {
+          _users.add({...profile, 'isFollowing': ownFollowing});
+          _users.sort(
+            (a, b) => (a['id'] as String).compareTo(b['id'] as String),
+          );
+        }
+      }
+    });
+  }
 
   bool _current(int generation) => mounted && generation == _generation;
 
@@ -145,10 +186,6 @@ class _FeedFollowListScreenState extends State<FeedFollowListScreen> {
         return;
       }
       widget.onFollowChanged?.call();
-      if (!_current(generation)) {
-        await _load(reset: true);
-        return;
-      }
       setState(() {
         _removed.add(userId);
         _users.removeWhere((user) => user['id'] == userId);
@@ -169,20 +206,17 @@ class _FeedFollowListScreenState extends State<FeedFollowListScreen> {
   }
 
   Future<void> _openProfile(String userId) async {
-    var changed = false;
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => FeedProfileScreen(
           userId: userId,
           api: widget.api,
           onFollowChanged: () {
-            changed = true;
             widget.onFollowChanged?.call();
           },
         ),
       ),
     );
-    if (mounted && changed) await _load(reset: true);
   }
 
   @override

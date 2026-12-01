@@ -91,6 +91,13 @@ DB 시간 정밀도를 밀리초로 통일해 JavaScript 변환 시 페이지 �
 
 ## 내 상태 및 프로필
 
+프로필·팔로우 상태와 인원 수·게시글은 저장 직후의 최신 조회가 필요하므로 운영
+`runline-neon` Hyperdrive의 SQL 결과 캐시를 비활성화합니다. 연결 풀링은 유지됩니다.
+처음 설정하거나 Hyperdrive 리소스를 바꾼 경우 `npm run db:disable-cache`를 실행하세요.
+`wrangler.jsonc`의 바인딩만으로 원격 캐시 설정이 변경되지는 않습니다.
+팔로우 PUT/DELETE 응답은 `isFollowing`, 상대방의 `profile`, 현재 사용자의
+`viewerProfile`을 포함하며, 화면은 이 저장 결과를 즉시 적용합니다.
+
 | 메서드 | 경로 | 설명 |
 |---|---|---|
 | GET | `/me/club` | `{ club: null, membership: null }` 또는 가입된 클럽과 멤버십 |

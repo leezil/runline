@@ -34,6 +34,7 @@ class _FeedScreenState extends State<FeedScreen> {
     _api.session.addListener(_sessionChanged);
     _api.profileChanges.addListener(_sessionChanged);
     _api.postsChanges.addListener(_sessionChanged);
+    _api.followChanges.addListener(_followChanged);
     _load(reset: true);
   }
 
@@ -50,9 +51,13 @@ class _FeedScreenState extends State<FeedScreen> {
       (oldWidget.api ?? RunlineApi.instance).postsChanges.removeListener(
         _sessionChanged,
       );
+      (oldWidget.api ?? RunlineApi.instance).followChanges.removeListener(
+        _followChanged,
+      );
       _api.session.addListener(_sessionChanged);
       _api.profileChanges.addListener(_sessionChanged);
       _api.postsChanges.addListener(_sessionChanged);
+      _api.followChanges.addListener(_followChanged);
       _load(reset: true);
     }
   }
@@ -62,11 +67,18 @@ class _FeedScreenState extends State<FeedScreen> {
     _api.session.removeListener(_sessionChanged);
     _api.profileChanges.removeListener(_sessionChanged);
     _api.postsChanges.removeListener(_sessionChanged);
+    _api.followChanges.removeListener(_followChanged);
     super.dispose();
   }
 
   void _sessionChanged() {
     _load(reset: true);
+  }
+
+  void _followChanged() {
+    if (_api.followChanges.value != null && _timeline == 'following') {
+      _load(reset: true);
+    }
   }
 
   Future<void> _load({bool reset = false}) async {
@@ -132,7 +144,9 @@ class _FeedScreenState extends State<FeedScreen> {
         ),
       ),
     );
-    if (mounted && changed) await _load(reset: true);
+    if (mounted && changed && _timeline != 'following') {
+      await _load(reset: true);
+    }
   }
 
   Future<void> _openPost(String postId) async {
@@ -146,7 +160,9 @@ class _FeedScreenState extends State<FeedScreen> {
         ),
       ),
     );
-    if (mounted && changed) await _load(reset: true);
+    if (mounted && changed && _timeline != 'following') {
+      await _load(reset: true);
+    }
   }
 
   @override

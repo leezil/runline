@@ -7,6 +7,7 @@
     "dev": "wrangler dev",
     "dev:neon": "node scripts/dev-neon.mjs",
     "db:migrate": "node scripts/migrate.mjs",
+    "db:disable-cache": "wrangler hyperdrive update c83c7b825bcd4017ab1e872a76ec2b03 --caching-disabled",
     "start": "wrangler dev",
     "test": "vitest",
     "test:clubs": "vitest run --config vitest.clubs.config.mts",

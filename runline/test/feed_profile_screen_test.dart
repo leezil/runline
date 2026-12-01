@@ -316,7 +316,7 @@ void main() {
     },
   );
 
-  testWidgets('successful follow remains saved if profile refresh fails', (
+  testWidgets('successful follow does not depend on another profile fetch', (
     tester,
   ) async {
     var saved = false;
@@ -338,7 +338,8 @@ void main() {
     await tester.tap(find.text('팔로우'));
     await tester.pumpAndSettle();
     expect(find.text('언팔로우'), findsOneWidget);
-    expect(find.textContaining('팔로우 상태는 저장됐지만'), findsOneWidget);
+    expect(find.text('팔로워 8'), findsOneWidget);
+    expect(find.textContaining('팔로우 상태는 저장됐지만'), findsNothing);
   });
 
   testWidgets(

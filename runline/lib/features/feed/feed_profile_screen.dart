@@ -31,6 +31,8 @@ class _FeedProfileScreenState extends State<FeedProfileScreen> {
   bool _loading = false;
   bool _loadingPosts = false;
   bool _changingFollow = false;
+  Object? _followOperation;
+  String? _followAccount;
   String? _error;
   String? _postsError;
   String? _followError;
@@ -42,9 +44,11 @@ class _FeedProfileScreenState extends State<FeedProfileScreen> {
   @override
   void initState() {
     super.initState();
+    _followAccount = _api.session.userId;
     _api.session.addListener(_sessionChanged);
     _api.profileChanges.addListener(_profileChanged);
     _api.postsChanges.addListener(_profileChanged);
+    _api.followChanges.addListener(_followChanged);
     _load();
   }
 
@@ -61,12 +65,18 @@ class _FeedProfileScreenState extends State<FeedProfileScreen> {
       (oldWidget.api ?? RunlineApi.instance).postsChanges.removeListener(
         _profileChanged,
       );
+      (oldWidget.api ?? RunlineApi.instance).followChanges.removeListener(
+        _followChanged,
+      );
       _api.session.addListener(_sessionChanged);
       _api.profileChanges.addListener(_profileChanged);
       _api.postsChanges.addListener(_profileChanged);
+      _api.followChanges.addListener(_followChanged);
     }
     if (oldWidget.api != widget.api || oldWidget.userId != widget.userId) {
       _changingFollow = false;
+      _followOperation = null;
+      _followAccount = _api.session.userId;
       _load();
     }
   }
@@ -76,15 +86,26 @@ class _FeedProfileScreenState extends State<FeedProfileScreen> {
     _api.session.removeListener(_sessionChanged);
     _api.profileChanges.removeListener(_profileChanged);
     _api.postsChanges.removeListener(_profileChanged);
+    _api.followChanges.removeListener(_followChanged);
     super.dispose();
   }
 
   void _sessionChanged() {
-    _changingFollow = false;
+    if (_followAccount != _api.session.userId || !_api.session.isSignedIn) {
+      _followAccount = _api.session.userId;
+      _followOperation = null;
+      _changingFollow = false;
+    }
     _load();
   }
 
   void _profileChanged() => _load();
+
+  void _followChanged() {
+    final change = _api.followChanges.value;
+    if (change == null || _profile == null) return;
+    setState(() => _profile = change.applyToProfile(_profile!));
+  }
 
   bool _current(int generation) => mounted && generation == _generation;
   String _message(Object error) => error is RunlineApiException
@@ -166,50 +187,37 @@ class _FeedProfileScreenState extends State<FeedProfileScreen> {
 
   Future<void> _toggleFollow() async {
     if (_profile == null || _ownProfile || _changingFollow) return;
-    final generation = _generation;
     final api = _api;
+    final owner = api.session.userId;
+    final operation = Object();
+    _followOperation = operation;
     final wasFollowing = _profile!['isFollowing'] == true;
     final path = '/users/${Uri.encodeComponent(_profile!['id'] as String)}';
-    var saved = false;
     setState(() {
       _changingFollow = true;
       _followError = null;
     });
     try {
-      final result = await api.json(
-        '$path/follow',
-        method: wasFollowing ? 'DELETE' : 'PUT',
-      );
-      if (!mounted) return;
-      widget.onFollowChanged?.call();
-      if (!_current(generation)) {
-        // A token refresh can notify listeners while this mutation is in flight.
-        // Fetch the current viewer's data; never apply an old account's response.
-        if (identical(api, _api)) await _load();
+      await api.json('$path/follow', method: wasFollowing ? 'DELETE' : 'PUT');
+      if (!mounted ||
+          !identical(api, _api) ||
+          !identical(_followOperation, operation) ||
+          !api.session.isSignedIn ||
+          owner != api.session.userId) {
         return;
       }
-      saved = true;
-      setState(
-        () => _profile = {
-          ..._profile!,
-          'isFollowing': result['isFollowing'] == true,
-        },
-      );
-      // Refresh counts from the server instead of guessing locally.
-      final data = await _api.json(path);
-      if (_current(generation)) {
-        setState(() => _profile = data['profile'] as Map<String, dynamic>);
-      }
+      widget.onFollowChanged?.call();
     } catch (error) {
-      if (_current(generation)) {
-        setState(
-          () => _followError = saved
-              ? '팔로우 상태는 저장됐지만 정보를 갱신하지 못했어요. 아래로 당겨 새로고침해주세요.'
-              : _message(error),
-        );
+      if (mounted && identical(_followOperation, operation)) {
+        setState(() => _followError = _message(error));
       }
     } finally {
-      if (_current(generation)) setState(() => _changingFollow = false);
+      if (mounted && identical(_followOperation, operation)) {
+        setState(() {
+          _followOperation = null;
+          _changingFollow = false;
+        });
+      }
     }
   }
 
@@ -229,7 +237,6 @@ class _FeedProfileScreenState extends State<FeedProfileScreen> {
   Future<void> _openFollowList({required bool following}) async {
     final profile = _profile;
     if (profile == null) return;
-    var changed = false;
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => FeedFollowListScreen(
@@ -238,13 +245,11 @@ class _FeedProfileScreenState extends State<FeedProfileScreen> {
           ownProfile: _ownProfile,
           api: _api,
           onFollowChanged: () {
-            changed = true;
             widget.onFollowChanged?.call();
           },
         ),
       ),
     );
-    if (mounted && changed) await _load();
   }
 
   @override

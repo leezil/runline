@@ -273,6 +273,20 @@ it("shares main profile updates with feed authors, club members and notices", as
 });
 
 describe("follower and following lists", () => {
+	it("returns both users' current counts with each committed idempotent follow mutation", async () => {
+		for (const method of ["PUT", "PUT", "DELETE", "DELETE"]) {
+			const following = method === "PUT";
+			const result = await call(owner, `/users/${member.id}/follow`, method);
+			expect(result).toMatchObject({
+				isFollowing: following,
+				profile: { id: member.id, isFollowing: following, followerCount: following ? 1 : 0, followingCount: 0 },
+				viewerProfile: { id: owner.id, isFollowing: false, followingCount: following ? 1 : 0, followerCount: 0 },
+			});
+			expect((await call(owner, `/users/${member.id}`)).profile).toEqual(result.profile);
+			expect((await call(owner, "/me")).profile).toEqual(result.viewerProfile);
+		}
+	});
+
 	it("returns the selected user's correct relationships and the viewer's follow state", async () => {
 		await call(owner, `/users/${member.id}/follow`, "PUT");
 		await call(owner, `/users/${other.id}/follow`, "PUT");
