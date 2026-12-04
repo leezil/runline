@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../app/runline_tokens.dart';
+
 import 'image_optimizer.dart';
 import 'image_picker_field.dart';
 import 'runline_api.dart';
@@ -158,7 +160,29 @@ class _ImageComposeScreenState extends State<ImageComposeScreen> {
   Widget build(BuildContext context) => PopScope(
     canPop: !_saving || _accountChanged,
     child: Scaffold(
-      appBar: AppBar(title: Text(_editing ? '게시글 수정' : '게시글 작성')),
+      backgroundColor: context.tokens.bg,
+      appBar: AppBar(
+        backgroundColor: context.tokens.bg,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
+        centerTitle: true,
+        title: Text(
+          _editing ? '게시글 수정' : '새 글',
+          style: TextStyle(
+            color: context.tokens.label,
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(.5),
+          child: Divider(
+            height: .5,
+            thickness: .5,
+            color: context.tokens.separator,
+          ),
+        ),
+      ),
       body: _accountChanged || !_api.session.isSignedIn
           ? const Center(child: Text('계정이 변경되었어요. 돌아간 뒤 다시 시도해주세요.'))
           : !_canEdit
@@ -169,9 +193,22 @@ class _ImageComposeScreenState extends State<ImageComposeScreen> {
                 TextField(
                   controller: _body,
                   enabled: !_saving,
-                  maxLines: 5,
+                  minLines: 5,
+                  maxLines: 10,
                   maxLength: 2000,
-                  decoration: const InputDecoration(labelText: '내용'),
+                  style: TextStyle(color: context.tokens.label, fontSize: 17),
+                  decoration: InputDecoration(
+                    hintText: '오늘 달린 길은 어땠나요?',
+                    hintStyle: TextStyle(
+                      color: context.tokens.secondary,
+                      fontSize: 17,
+                    ),
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    filled: false,
+                    contentPadding: EdgeInsets.zero,
+                  ),
                 ),
                 const SizedBox(height: 16),
                 if (_existingMedia.isNotEmpty) ...[
@@ -236,7 +273,19 @@ class _ImageComposeScreenState extends State<ImageComposeScreen> {
                 if (_error != null) Text(_error!),
                 FilledButton(
                   onPressed: _saving || _preparing ? null : _save,
-                  child: const Text('저장'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: context.tokens.accent,
+                    foregroundColor: context.tokens.ink,
+                    minimumSize: const Size.fromHeight(50),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  child: Text(_editing ? '저장' : '올리기'),
                 ),
               ],
             ),

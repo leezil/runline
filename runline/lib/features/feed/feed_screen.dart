@@ -4,7 +4,8 @@ import '../../app/app_spacing.dart';
 import '../../shared/media/image_compose_screen.dart';
 import '../../shared/media/runline_api.dart';
 import '../../shared/media/runline_image.dart';
-import '../../shared/widgets/app_card.dart';
+import '../../app/runline_tokens.dart';
+import '../../shared/widgets/runline_icon.dart';
 import 'feed_profile_screen.dart';
 import 'feed_post_screen.dart';
 import 'widgets/feed_avatar.dart';
@@ -165,166 +166,301 @@ class _FeedScreenState extends State<FeedScreen> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return RefreshIndicator(
-      onRefresh: () => _load(reset: true),
-      child: ListView(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        physics: const AlwaysScrollableScrollPhysics(),
-        children: [
-          const SizedBox(height: AppSpacing.md),
-          Row(
-            children: [
-              Expanded(child: Text('피드', style: textTheme.headlineMedium)),
-              IconButton(
-                onPressed: _api.session.isSignedIn
-                    ? () => _openProfile()
-                    : null,
-                icon: const Icon(Icons.account_circle_outlined),
-                tooltip: '내 프로필',
-              ),
-              IconButton(
-                onPressed: !_api.session.isSignedIn
-                    ? null
-                    : () async {
-                        await Navigator.of(context).push<bool>(
-                          MaterialPageRoute(
-                            builder: (_) => ImageComposeScreen(
-                              kind: ImageComposeKind.feed,
-                              api: _api,
-                            ),
-                          ),
-                        );
-                      },
-                icon: const Icon(Icons.edit_square),
-                tooltip: '게시글 작성',
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Text('러너들의 새로운 활동을 확인하세요.', style: textTheme.bodyMedium),
-          const SizedBox(height: AppSpacing.md),
-          Row(
-            children: [
-              for (final entry in {
-                'recommended': '추천',
-                'following': '팔로잉',
-              }.entries)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text(entry.value),
-                    selected: _timeline == entry.key,
-                    onSelected: (selected) {
-                      if (!selected) return;
-                      setState(() => _timeline = entry.key);
-                      _load(reset: true);
-                    },
+  Future<void> _compose() async {
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) =>
+            ImageComposeScreen(kind: ImageComposeKind.feed, api: _api),
+      ),
+    );
+  }
+
+  Widget _timelineChip(String key, String label) {
+    final t = context.tokens;
+    final selected = _timeline == key;
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Material(
+        color: selected ? t.strong : t.fill,
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () {
+            if (selected) return;
+            setState(() => _timeline = key);
+            _load(reset: true);
+          },
+          child: SizedBox(
+            height: 34,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Center(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    color: selected ? t.onStrong : t.secondary,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
-          if (!_api.session.isSignedIn)
-            const Text('로그인하면 러너들의 사진과 게시글을 볼 수 있어요.'),
-          if (_error != null)
-            TextButton(
-              onPressed: _loading ? null : () => _load(reset: _failedReset),
-              child: Text('$_error 다시 시도'),
+              ),
             ),
-          if (!_loading &&
-              _error == null &&
-              _posts.isEmpty &&
-              _api.session.isSignedIn)
-            const Text('첫 러닝 소식을 남겨보세요.'),
-          for (final post in _posts)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: AppCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: FeedAvatar(
-                        name: post['author']['nickname'] as String? ?? '러너',
-                        avatarUrl: post['author']['avatarUrl'] as String?,
-                        api: _api,
-                      ),
-                      title: Text(
-                        (post['author']['nickname'] as String?)
-                                    ?.trim()
-                                    .isNotEmpty ==
-                                true
-                            ? post['author']['nickname'] as String
-                            : '러너',
-                        style: textTheme.labelLarge,
-                      ),
-                      onTap: post['author']['id'] is String
-                          ? () => _openProfile(post['author']['id'] as String)
-                          : null,
-                    ),
-                    const SizedBox(height: 8),
-                    if ((post['body'] as String? ?? '').isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: InkWell(
-                          onTap: () => _openPost(post['id'] as String),
-                          child: Text(post['body'] as String),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _post(Map<String, dynamic> post) {
+    final t = context.tokens;
+    final nickname = (post['author']['nickname'] as String?)?.trim();
+    final name = nickname != null && nickname.isNotEmpty ? nickname : '러너';
+    final created = DateTime.tryParse(
+      (post['createdAt'] ?? post['created_at'])?.toString() ?? '',
+    )?.toLocal();
+    final media = post['media'] as List;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: t.separator, width: .5)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            InkWell(
+              onTap: post['author']['id'] is String
+                  ? () => _openProfile(post['author']['id'] as String)
+                  : null,
+              borderRadius: BorderRadius.circular(12),
+              child: Row(
+                children: [
+                  FeedAvatar(
+                    name: post['author']['nickname'] as String? ?? '러너',
+                    avatarUrl: post['author']['avatarUrl'] as String?,
+                    api: _api,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: t.label,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                      ),
-                    if ((post['media'] as List).isNotEmpty)
-                      SizedBox(
-                        height: 220,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: (post['media'] as List).length,
-                          separatorBuilder: (_, _) => const SizedBox(width: 8),
-                          itemBuilder: (context, index) {
-                            final image =
-                                post['media'][index] as Map<String, dynamic>;
-                            return SizedBox(
-                              width: 240,
-                              child: GestureDetector(
-                                onTap: () => Navigator.of(context).push<void>(
-                                  MaterialPageRoute(
-                                    builder: (_) => Scaffold(
-                                      appBar: AppBar(),
-                                      body: InteractiveViewer(
-                                        child: Center(
-                                          child: RunlineImage(
-                                            path: image['url'] as String,
-                                            api: _api,
-                                            fit: BoxFit.contain,
-                                          ),
-                                        ),
-                                      ),
+                        if (created != null)
+                          Text(
+                            '${created.month}월 ${created.day}일',
+                            style: TextStyle(color: t.secondary, fontSize: 13),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if ((post['body'] as String? ?? '').isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: InkWell(
+                  onTap: () => _openPost(post['id'] as String),
+                  child: Text(
+                    post['body'] as String,
+                    style: TextStyle(color: t.label, fontSize: 16, height: 1.4),
+                  ),
+                ),
+              ),
+            if (media.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: SizedBox(
+                  height: 240,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: media.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
+                    itemBuilder: (context, index) {
+                      final image = media[index] as Map<String, dynamic>;
+                      return SizedBox(
+                        width: media.length == 1 ? 340 : 240,
+                        child: GestureDetector(
+                          onTap: () => Navigator.of(context).push<void>(
+                            MaterialPageRoute(
+                              builder: (_) => Scaffold(
+                                appBar: AppBar(),
+                                body: InteractiveViewer(
+                                  child: Center(
+                                    child: RunlineImage(
+                                      path: image['url'] as String,
+                                      api: _api,
+                                      fit: BoxFit.contain,
                                     ),
                                   ),
                                 ),
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(12),
-                                  child: RunlineImage(
-                                    path: image['url'] as String,
-                                    api: _api,
-                                    thumbnail: true,
-                                  ),
-                                ),
                               ),
-                            );
-                          },
+                            ),
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(16),
+                            child: RunlineImage(
+                              path: image['url'] as String,
+                              api: _api,
+                              thumbnail: true,
+                            ),
+                          ),
                         ),
-                      ),
-                  ],
+                      );
+                    },
+                  ),
                 ),
               ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final signedIn = _api.session.isSignedIn;
+    final message = TextStyle(color: t.secondary, fontSize: 15);
+    return ColoredBox(
+      color: t.bg,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: AppLayout.maxContentWidth,
+          ),
+          child: RefreshIndicator(
+            onRefresh: () => _load(reset: true),
+            child: ListView(
+              padding: const EdgeInsets.only(bottom: AppSpacing.md),
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 8, 0),
+                  child: SizedBox(
+                    height: 52,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '피드',
+                            style: TextStyle(
+                              color: t.label,
+                              fontSize: 34,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -.4,
+                              height: 41 / 34,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: signedIn ? () => _openProfile() : null,
+                          icon: RunlineIcon(
+                            RunlineIcons.person,
+                            size: 24,
+                            color: signedIn ? t.tint : t.tertiary,
+                          ),
+                          tooltip: '내 프로필',
+                        ),
+                        IconButton(
+                          onPressed: signedIn ? _compose : null,
+                          icon: RunlineIcon(
+                            RunlineIcons.plus,
+                            size: 26,
+                            color: signedIn ? t.tint : t.tertiary,
+                          ),
+                          tooltip: '게시글 작성',
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (signedIn)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    child: Material(
+                      color: t.grouped,
+                      shape: const StadiumBorder(),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: _compose,
+                        child: SizedBox(
+                          height: 40,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                '러닝 일상을 공유해보세요',
+                                style: TextStyle(
+                                  color: t.secondary,
+                                  fontSize: 16,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  child: Row(
+                    children: [
+                      _timelineChip('recommended', '추천'),
+                      _timelineChip('following', '팔로잉'),
+                    ],
+                  ),
+                ),
+                Divider(height: .5, thickness: .5, color: t.separator),
+                if (!signedIn)
+                  Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      '로그인하면 러너들의 사진과 게시글을 볼 수 있어요.',
+                      textAlign: TextAlign.center,
+                      style: message,
+                    ),
+                  ),
+                if (_error != null)
+                  TextButton(
+                    onPressed: _loading
+                        ? null
+                        : () => _load(reset: _failedReset),
+                    child: Text('$_error 다시 시도'),
+                  ),
+                if (!_loading && _error == null && _posts.isEmpty && signedIn)
+                  Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      '첫 러닝 소식을 남겨보세요.',
+                      textAlign: TextAlign.center,
+                      style: message,
+                    ),
+                  ),
+                for (final post in _posts) _post(post),
+                if (_loading)
+                  const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                if (!_loading && _error == null && _cursor != null)
+                  TextButton(onPressed: _load, child: const Text('더 보기')),
+              ],
             ),
-          if (_loading) const Center(child: CircularProgressIndicator()),
-          if (!_loading && _error == null && _cursor != null)
-            TextButton(onPressed: _load, child: const Text('더 보기')),
-        ],
+          ),
+        ),
       ),
     );
   }
