@@ -37,7 +37,7 @@ Future<Color> canvasPixel(WidgetTester tester, Offset point) async {
 
 void main() {
   testWidgets(
-    'exclusive preset selection paints canvas and preserves range through generation/back',
+    'exclusive preset selection paints canvas and updates the drawing used for route generation',
     (tester) async {
       tester.view.physicalSize = const Size(800, 900);
       tester.view.devicePixelRatio = 1;
@@ -47,9 +47,9 @@ void main() {
       final controller = tester
           .widget<DrawingCanvas>(find.byType(DrawingCanvas))
           .controller;
-      tester.widget<RangeSlider>(find.byType(RangeSlider)).onChanged!(
-        const RangeValues(5, 8),
-      );
+      tester
+          .widget<Slider>(find.byKey(const Key('target-distance-slider')))
+          .onChanged!(5);
       await tester.pump();
       for (final preset in DrawingPreset.values) {
         final button = find.byKey(ValueKey('preset-${preset.name}'));
@@ -58,10 +58,9 @@ void main() {
         await tester.pumpAndSettle();
         expect(controller.selectedPreset, preset);
         for (final other in DrawingPreset.values) {
-          final icon = tester.widget<IconButton>(
+          final icon = tester.widget<OutlinedButton>(
             find.byKey(ValueKey('preset-${other.name}')),
           );
-          expect(icon.isSelected, other == preset);
           expect(
             icon.style!.side!.resolve({})!.color,
             other == preset ? AppColors.primary : AppColors.border,
@@ -74,25 +73,15 @@ void main() {
           await canvasPixel(tester, drawing.points.first),
           AppColors.primary,
         );
-        expect(find.text('5-8Km'), findsOneWidget);
-        final entry = find.widgetWithText(FilledButton, '그림 찾기');
-        expect(tester.widget<FilledButton>(entry).onPressed, isNotNull);
-        await tester.ensureVisible(entry);
-        await tester.tap(entry);
-        await tester.pumpAndSettle();
+        expect(find.text('5.0 km'), findsOneWidget);
         final generation = tester.widget<RouteGenerationScreen>(
           find.byType(RouteGenerationScreen),
         );
         expect(generation.drawing.points, drawing.points);
         expect(generation.drawing.strokes, hasLength(1));
-        expect(generation.minDistanceKm, 5);
+        expect(generation.targetDistanceKm, 5);
         expect(generation.maxDistanceKm, 8);
-        expect(
-          tester.widget<DrawingPreview>(find.byType(DrawingPreview)).drawing,
-          same(generation.drawing),
-        );
-        await tester.pageBack();
-        await tester.pumpAndSettle();
+        expect(find.byType(DrawingPreview), findsNothing);
         expect(controller.selectedPreset, preset);
       }
       final lastPoint = controller.snapshot()!.points.first;
@@ -105,15 +94,22 @@ void main() {
       for (final preset in DrawingPreset.values) {
         expect(
           tester
-              .widget<IconButton>(find.byKey(ValueKey('preset-${preset.name}')))
-              .isSelected,
-          isFalse,
+              .widget<OutlinedButton>(
+                find.byKey(ValueKey('preset-${preset.name}')),
+              )
+              .style!
+              .side!
+              .resolve({})!
+              .color,
+          AppColors.border,
         );
       }
-      expect(find.text('5-8Km'), findsOneWidget);
+      expect(find.text('5.0 km'), findsOneWidget);
       expect(
         tester
-            .widget<FilledButton>(find.widgetWithText(FilledButton, '그림 찾기'))
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, '5.0 km 코스 찾기 →'),
+            )
             .onPressed,
         isNull,
       );
@@ -137,6 +133,8 @@ void main() {
       final controller = tester
           .widget<DrawingCanvas>(find.byType(DrawingCanvas))
           .controller;
+      await tester.ensureVisible(find.byType(DrawingCanvas));
+      await tester.pumpAndSettle();
       final origin = tester.getTopLeft(
         find.byKey(const Key('drawing-canvas-input')),
       );
@@ -148,7 +146,15 @@ void main() {
       await gesture.up();
       await tester.pumpAndSettle();
       expect(controller.selectedPreset, isNull);
-      expect(tester.widget<IconButton>(presetButton).isSelected, isFalse);
+      expect(
+        tester
+            .widget<OutlinedButton>(presetButton)
+            .style!
+            .side!
+            .resolve({})!
+            .color,
+        AppColors.border,
+      );
       expect(controller.snapshot()!.strokes, hasLength(1));
       expect(controller.snapshot()!.points, [
         const Offset(30, 30),

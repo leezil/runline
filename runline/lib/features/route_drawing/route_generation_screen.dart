@@ -21,10 +21,16 @@ class RouteGenerationScreen extends StatefulWidget {
     this.service,
     this.location,
     this.placeSearch,
+    this.drawingControls,
+    this.targetDistanceKm,
+    this.onDrawingReady,
     this.config = const RouteApiConfig(),
   });
 
   final DrawingData drawing;
+  final Widget? drawingControls;
+  final double? targetDistanceKm;
+  final ValueChanged<DrawingData>? onDrawingReady;
   final double minDistanceKm;
   final double maxDistanceKm;
   final RouteService? service;
@@ -191,12 +197,16 @@ class _RouteGenerationScreenState extends State<RouteGenerationScreen> {
 
   Future<void> _request() async {
     if (_busy) return;
+    final target =
+        widget.targetDistanceKm ?? double.tryParse(_target.text.trim());
+    final input = _input;
+    final range = _range;
     setState(() {
       _busy = true;
       _message = null;
     });
     try {
-      final target = double.tryParse(_target.text.trim());
+      widget.onDrawingReady?.call(input.drawing);
       if (target == null) {
         throw const RouteApiException('범위 안에서 목표 거리(km)를 입력해주세요.');
       }
@@ -212,13 +222,13 @@ class _RouteGenerationScreenState extends State<RouteGenerationScreen> {
         throw const RouteApiException('검색 결과에서 출발 기준 장소를 선택해주세요.');
       }
       final request = RouteRequest(
-        input: _input,
+        input: input,
         targetDistanceKm: target,
         longitude: lon,
         latitude: lat,
         options: RouteSearchOptions(
-          approachMeters: _range.approachMeters,
-          tolerance: _range.tolerance,
+          approachMeters: range.approachMeters,
+          tolerance: range.tolerance,
         ),
       );
       request.toJson();
@@ -228,7 +238,7 @@ class _RouteGenerationScreenState extends State<RouteGenerationScreen> {
       await Navigator.of(context).push<void>(
         MaterialPageRoute(
           builder: (_) => RouteRecommendationScreen(
-            input: _input,
+            input: input,
             routes: routes,
             result: routes,
           ),
@@ -252,193 +262,261 @@ class _RouteGenerationScreenState extends State<RouteGenerationScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final combined = widget.drawingControls != null;
+    final distanceLabel = widget.targetDistanceKm?.toStringAsFixed(1);
     final enabled = !_busy && !_locating;
     final previewOnly = widget.service == null && !widget.config.hasToken;
     return Scaffold(
-      appBar: AppBar(title: const Text('경로 만들기')),
+      appBar: AppBar(title: Text(combined ? '루트 그리기' : '경로 만들기')),
       body: SafeArea(
         top: false,
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(AppSpacing.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(
-                height: 112,
-                child: DrawingPreview(drawing: widget.drawing),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: combined ? 460 : double.infinity,
               ),
-              const SizedBox(height: AppSpacing.md),
-              if (widget.drawing.strokes.length != 1)
-                const Text('경로를 찾으려면 한 획으로 그려주세요.'),
-              Text('어디서 달릴까요?', style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: AppSpacing.xs),
-              Wrap(
-                spacing: 8,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  ChoiceChip(
-                    avatar: const Icon(Icons.my_location, size: 18),
-                    label: const Text('현재 위치'),
-                    selected: !_otherPlace,
-                    onSelected: enabled ? (_) => _selectPlaceMode(false) : null,
-                  ),
-                  ChoiceChip(
-                    avatar: const Icon(Icons.search, size: 18),
-                    label: const Text('다른 장소'),
-                    selected: _otherPlace,
-                    onSelected: enabled ? (_) => _selectPlaceMode(true) : null,
-                  ),
-                ],
-              ),
-              if (!_otherPlace)
-                Text(
-                  _longitude.text.isEmpty
-                      ? '경로를 생성할 때 현재 위치를 확인해요.'
-                      : '현재 위치를 코스 탐색 기준으로 설정했습니다.',
-                )
-              else if (_canSearch) ...[
-                const SizedBox(height: AppSpacing.xs),
-                TextField(
-                  key: const Key('place-query'),
-                  controller: _query,
-                  enabled: enabled && !_searching,
-                  textInputAction: TextInputAction.search,
-                  onSubmitted: (_) => _searchPlaces(),
-                  decoration: InputDecoration(
-                    border: const OutlineInputBorder(),
-                    labelText: '지역명, 장소 또는 주소',
-                    hintText: '예: 평촌중앙공원',
-                    suffixIcon: IconButton(
-                      tooltip: '장소 검색',
-                      onPressed: enabled && !_searching ? _searchPlaces : null,
-                      icon: const Icon(Icons.search),
+                  if (combined) ...[
+                    widget.drawingControls!,
+                    const SizedBox(height: AppSpacing.lg),
+                  ] else
+                    SizedBox(
+                      height: 112,
+                      child: DrawingPreview(drawing: widget.drawing),
                     ),
+                  const SizedBox(height: AppSpacing.md),
+                  if (widget.drawing.strokes.length > 1)
+                    const Text('경로를 찾으려면 한 획으로 그려주세요.'),
+                  Text(
+                    combined ? '출발 위치' : '어디서 달릴까요?',
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
-                ),
-                if (_searching) const LinearProgressIndicator(),
-                if (_searchMessage != null) Text(_searchMessage!),
-                for (final place in _places)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.place_outlined),
-                    title: Text(place.name),
-                    subtitle: place.address == place.name
-                        ? null
-                        : Text(place.address),
-                    onTap: enabled ? () => _setPlace(place) : null,
+                  const SizedBox(height: AppSpacing.xs),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      ChoiceChip(
+                        avatar: const Icon(Icons.my_location, size: 18),
+                        label: const Text('현재 위치'),
+                        selected: !_otherPlace,
+                        onSelected: enabled
+                            ? (_) => _selectPlaceMode(false)
+                            : null,
+                      ),
+                      ChoiceChip(
+                        avatar: const Icon(Icons.search, size: 18),
+                        label: Text(combined ? '장소 검색' : '다른 장소'),
+                        selected: _otherPlace,
+                        onSelected: enabled
+                            ? (_) => _selectPlaceMode(true)
+                            : null,
+                      ),
+                    ],
                   ),
-                if (_place case final place?)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.check_circle_outline),
-                    title: Text(place.name),
-                    subtitle: place.address == place.name
-                        ? null
-                        : Text(place.address),
-                  ),
-              ],
-              if (_otherPlace && !_canSearch) ...[
-                const Text('장소 검색을 사용할 수 없어요. 출발 위치의 좌표를 입력해주세요.'),
-                _coordinateField(
-                  'test-longitude',
-                  '기준 경도',
-                  _longitude,
-                  enabled,
-                ),
-                _coordinateField('test-latitude', '기준 위도', _latitude, enabled),
-              ],
-              const SizedBox(height: AppSpacing.md),
-              TextField(
-                controller: _target,
-                key: const Key('target-distance'),
-                enabled: !_busy && !_locating,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: InputDecoration(
-                  border: const OutlineInputBorder(),
-                  labelText: '목표 거리 (km)',
-                  helperText: _minTarget <= _maxTarget
-                      ? '${_minTarget.toStringAsFixed(1)}~${_maxTarget.toStringAsFixed(1)} km 사이에서 선택'
-                      : '뒤로 돌아가 8 km 이하를 포함하는 범위를 선택해주세요.',
-                  helperMaxLines: 2,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                '어디까지 찾아볼까요?',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final range in _SearchRange.values)
-                    ChoiceChip(
-                      label: Text(range.label),
-                      selected: _range == range,
-                      onSelected: enabled
-                          ? (_) => setState(() => _range = range)
+                  if (!combined && !_otherPlace)
+                    Text(
+                      _longitude.text.isEmpty
+                          ? '경로를 생성할 때 현재 위치를 확인해요.'
+                          : '현재 위치를 코스 탐색 기준으로 설정했습니다.',
+                    )
+                  else if (_otherPlace && _canSearch) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    TextField(
+                      key: const Key('place-query'),
+                      controller: _query,
+                      enabled: enabled && !_searching,
+                      textInputAction: TextInputAction.search,
+                      onSubmitted: (_) => _searchPlaces(),
+                      decoration: InputDecoration(
+                        border: const OutlineInputBorder(),
+                        labelText: '지역명, 장소 또는 주소',
+                        hintText: '예: 평촌중앙공원',
+                        suffixIcon: IconButton(
+                          tooltip: '장소 검색',
+                          onPressed: enabled && !_searching
+                              ? _searchPlaces
+                              : null,
+                          icon: const Icon(Icons.search),
+                        ),
+                      ),
+                    ),
+                    if (_searching) const LinearProgressIndicator(),
+                    if (_searchMessage != null) Text(_searchMessage!),
+                    for (final place in _places)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.place_outlined),
+                        title: Text(place.name),
+                        subtitle: place.address == place.name
+                            ? null
+                            : Text(place.address),
+                        onTap: enabled ? () => _setPlace(place) : null,
+                      ),
+                    if (_place case final place?)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.check_circle_outline),
+                        title: Text(place.name),
+                        subtitle: place.address == place.name
+                            ? null
+                            : Text(place.address),
+                      ),
+                  ],
+                  if (_otherPlace && !_canSearch) ...[
+                    const Text('장소 검색을 사용할 수 없어요. 출발 위치의 좌표를 입력해주세요.'),
+                    _coordinateField(
+                      'test-longitude',
+                      '기준 경도',
+                      _longitude,
+                      enabled,
+                    ),
+                    _coordinateField(
+                      'test-latitude',
+                      '기준 위도',
+                      _latitude,
+                      enabled,
+                    ),
+                  ],
+                  const SizedBox(height: AppSpacing.md),
+                  if (!combined)
+                    TextField(
+                      controller: _target,
+                      key: const Key('target-distance'),
+                      enabled: !_busy && !_locating,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: InputDecoration(
+                        border: const OutlineInputBorder(),
+                        labelText: '목표 거리 (km)',
+                        helperText: _minTarget <= _maxTarget
+                            ? '${_minTarget.toStringAsFixed(1)}~${_maxTarget.toStringAsFixed(1)} km 사이에서 선택'
+                            : '뒤로 돌아가 8 km 이하를 포함하는 범위를 선택해주세요.',
+                        helperMaxLines: 2,
+                      ),
+                    ),
+                  const SizedBox(height: AppSpacing.md),
+                  if (combined) ...[
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          '코스 검색 범위',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        Text(_range.approachLabel),
+                      ],
+                    ),
+                    Slider(
+                      value: _range.index.toDouble(),
+                      max: (_SearchRange.values.length - 1).toDouble(),
+                      divisions: _SearchRange.values.length - 1,
+                      label: _range.approachLabel,
+                      semanticFormatterCallback: (value) =>
+                          _SearchRange.values[value.round()].approachLabel,
+                      onChanged: enabled
+                          ? (value) => setState(
+                              () => _range = _SearchRange.values[value.round()],
+                            )
                           : null,
                     ),
+                    const Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [Text('500 m'), Text('1.5 km')],
+                    ),
+                    Text(
+                      _otherPlace
+                          ? '선택한 위치에서 검색 범위 안의 코스를 찾아요.'
+                          : '현재 위치에서 검색 범위 안의 코스를 찾아요.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ] else ...[
+                    Text(
+                      '어디까지 찾아볼까요?',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        for (final range in _SearchRange.values)
+                          ChoiceChip(
+                            label: Text(range.label),
+                            selected: _range == range,
+                            onSelected: enabled
+                                ? (_) => setState(() => _range = range)
+                                : null,
+                          ),
+                      ],
+                    ),
+                    ValueListenableBuilder(
+                      valueListenable: _target,
+                      builder: (context, value, _) {
+                        final target = double.tryParse(value.text.trim());
+                        final percent = (_range.tolerance * 100).round();
+                        final distance =
+                            target != null &&
+                                target.isFinite &&
+                                target >= _minTarget &&
+                                target <= _maxTarget
+                            ? '약 ${(target * (1 - _range.tolerance)).toStringAsFixed(2)}~${(target * (1 + _range.tolerance)).toStringAsFixed(2)} km'
+                            : '목표 거리의 ±$percent%';
+                        return Text(
+                          '선택한 장소에서 ${_range.approachLabel} 이내에 시작하고, '
+                          '길이가 ${distance}인 코스를 찾아요.',
+                        );
+                      },
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                  ],
+                  if (previewOnly)
+                    const Text(
+                      'API_TOKEN 설정이 필요합니다. config/app.local.json에 공유 개발 토큰을 설정하고 다시 실행해주세요.',
+                    ),
+                  if (_message != null)
+                    Text(
+                      _message!,
+                      key: const Key('api-message'),
+                      textAlign: TextAlign.center,
+                    ),
+                  if (_busy || _locating) ...[
+                    const LinearProgressIndicator(),
+                    Text(
+                      _locating ? '현재 위치를 확인하고 있어요.' : '그린 모양과 비슷한 코스를 찾고 있어요.',
+                    ),
+                  ],
+                  const SizedBox(height: AppSpacing.xs),
+                  FilledButton(
+                    onPressed:
+                        !enabled ||
+                            _searching ||
+                            _minTarget > _maxTarget ||
+                            widget.drawing.strokes.length != 1 ||
+                            previewOnly
+                        ? null
+                        : () => _request(),
+                    child: Text(
+                      combined ? '$distanceLabel km 코스 찾기 →' : '경로 생성',
+                    ),
+                  ),
+                  if (previewOnly && widget.drawing.strokes.isNotEmpty)
+                    OutlinedButton(
+                      onPressed: enabled
+                          ? () => Navigator.of(context).push<void>(
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    RouteRecommendationScreen(input: _input),
+                              ),
+                            )
+                          : null,
+                      child: const Text('추천 화면 미리보기'),
+                    ),
                 ],
               ),
-              ValueListenableBuilder(
-                valueListenable: _target,
-                builder: (context, value, _) {
-                  final target = double.tryParse(value.text.trim());
-                  final percent = (_range.tolerance * 100).round();
-                  final distance =
-                      target != null &&
-                          target.isFinite &&
-                          target >= _minTarget &&
-                          target <= _maxTarget
-                      ? '약 ${(target * (1 - _range.tolerance)).toStringAsFixed(2)}~${(target * (1 + _range.tolerance)).toStringAsFixed(2)} km'
-                      : '목표 거리의 ±$percent%';
-                  return Text(
-                    '선택한 장소에서 ${_range.approachLabel} 이내에 시작하고, '
-                    '길이가 ${distance}인 코스를 찾아요.',
-                  );
-                },
-              ),
-              const SizedBox(height: AppSpacing.md),
-              if (previewOnly)
-                const Text(
-                  'API_TOKEN 설정이 필요합니다. config/app.local.json에 공유 개발 토큰을 설정하고 다시 실행해주세요.',
-                ),
-              if (_message != null)
-                Text(
-                  _message!,
-                  key: const Key('api-message'),
-                  textAlign: TextAlign.center,
-                ),
-              if (_busy || _locating) ...[
-                const LinearProgressIndicator(),
-                Text(_locating ? '현재 위치를 확인하고 있어요.' : '그린 모양과 비슷한 코스를 찾고 있어요.'),
-              ],
-              const SizedBox(height: AppSpacing.xs),
-              FilledButton(
-                onPressed:
-                    !enabled ||
-                        _searching ||
-                        _minTarget > _maxTarget ||
-                        widget.drawing.strokes.length != 1 ||
-                        previewOnly
-                    ? null
-                    : () => _request(),
-                child: const Text('경로 생성'),
-              ),
-              if (previewOnly)
-                OutlinedButton(
-                  onPressed: enabled
-                      ? () => Navigator.of(context).push<void>(
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                RouteRecommendationScreen(input: _input),
-                          ),
-                        )
-                      : null,
-                  child: const Text('추천 화면 미리보기'),
-                ),
-            ],
+            ),
           ),
         ),
       ),
