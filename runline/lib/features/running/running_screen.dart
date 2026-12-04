@@ -163,6 +163,11 @@ class _RunningScreenState extends State<RunningScreen>
     if (mounted) setState(() => _saving = false);
   }
 
+  void _returnHome() {
+    if (_saving || ModalRoute.of(context)?.isCurrent != true) return;
+    Navigator.of(context).pushNamedAndRemoveUntil('/', (_) => false);
+  }
+
   @override
   void dispose() {
     _facilities.removeListener(_facilityChanged);
@@ -410,9 +415,7 @@ class _RunningScreenState extends State<RunningScreen>
                     ),
                   Expanded(
                     child: FilledButton(
-                      onPressed: _saving
-                          ? null
-                          : () => Navigator.of(context).pop(),
+                      onPressed: _saving ? null : _returnHome,
                       child: const Text('확인'),
                     ),
                   ),
@@ -450,7 +453,7 @@ class _RunningScreenState extends State<RunningScreen>
         revealDetails: _storageError,
         collapsible: !finished,
       );
-      return Scaffold(
+      final screen = Scaffold(
         appBar: AppBar(
           title: Text(switch (_timer.status) {
             RunningStatus.ready => '러닝 시작 준비',
@@ -469,6 +472,14 @@ class _RunningScreenState extends State<RunningScreen>
                 )
               : sheet,
         ),
+      );
+      if (!finished) return screen;
+      return PopScope<void>(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _returnHome();
+        },
+        child: screen,
       );
     },
   );
