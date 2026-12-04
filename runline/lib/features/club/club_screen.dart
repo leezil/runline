@@ -3,8 +3,9 @@ import 'package:flutter/material.dart';
 import '../../shared/media/club_image_compose_screen.dart';
 import '../../shared/media/runline_api.dart';
 import '../../shared/media/runline_image.dart';
-import '../../shared/widgets/app_card.dart';
-import '../../shared/widgets/icon_label_action.dart';
+import '../../app/app_spacing.dart';
+import '../../app/runline_tokens.dart';
+import '../../shared/widgets/runline_icon.dart';
 import 'club_ui.dart';
 import 'club_members_screen.dart';
 import 'club_notices_screen.dart';
@@ -184,279 +185,501 @@ class _ClubHomeState extends State<_ClubHome> {
     await _load();
   }
 
-  Widget _image(ClubMap club, double size) => SizedBox(
-    width: size,
-    height: size,
-    child: ClipRRect(
-      borderRadius: BorderRadius.circular(12),
-      child: club['image_url'] == null
-          ? const Icon(Icons.groups_outlined)
-          : RunlineImage(
-              path: club['image_url'] as String,
-              thumbnail: true,
-              api: _api,
-            ),
-    ),
-  );
+  Widget _image(ClubMap club, double size) {
+    final t = context.tokens;
+    return SizedBox(
+      width: size,
+      height: size,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: club['image_url'] == null
+            ? ColoredBox(
+                color: t.soft,
+                child: Center(
+                  child: RunlineIcon(
+                    RunlineIcons.club,
+                    size: size * .45,
+                    color: t.tint,
+                    strokeWidth: 1.8,
+                  ),
+                ),
+              )
+            : RunlineImage(
+                path: club['image_url'] as String,
+                thumbnail: true,
+                api: _api,
+              ),
+      ),
+    );
+  }
+
   Widget _entry(ClubMap item) {
+    final t = context.tokens;
     final club = _club;
     if (club == null) {
       return Padding(
         padding: const EdgeInsets.only(bottom: 12),
-        child: AppCard(
-          padding: EdgeInsets.zero,
-          child: ListTile(
-            leading: _image(item, 48),
-            title: Text(item['name'] as String),
-            subtitle: Text('${item['region']} · ${item['member_count']}명'),
-            onTap: _busy
-                ? null
-                : () => _view(
-                    ClubPublicDetailScreen(
-                      clubId: item['id'] as String,
-                      api: _api,
-                    ),
+        child: ClubGroup(
+          padding: const EdgeInsets.all(14),
+          onTap: _busy
+              ? null
+              : () => _view(
+                  ClubPublicDetailScreen(
+                    clubId: item['id'] as String,
+                    api: _api,
                   ),
-            trailing: FilledButton(
-              onPressed: _busy ? null : () => _join(item['id'] as String),
-              child: const Text('가입'),
-            ),
+                ),
+          child: Row(
+            children: [
+              _image(item, 56),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item['name'] as String,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: t.label,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${item['region']} · ${item['member_count']}명',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: t.secondary, fontSize: 13),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              FilledButton(
+                onPressed: _busy ? null : () => _join(item['id'] as String),
+                style: FilledButton.styleFrom(
+                  backgroundColor: t.accent,
+                  foregroundColor: t.ink,
+                  minimumSize: const Size(64, 40),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                child: const Text('가입'),
+              ),
+            ],
           ),
         ),
       );
     }
     final notice = item['target_type'] == 'notice';
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: AppCard(
-        padding: EdgeInsets.zero,
-        child: ListTile(
-          leading: item['thumbnail_url'] == null
-              ? Icon(notice ? Icons.campaign_outlined : Icons.directions_run)
-              : SizedBox(
-                  width: 48,
-                  height: 48,
-                  child: RunlineImage(
-                    path: item['thumbnail_url'] as String,
-                    api: _api,
-                  ),
+      padding: const EdgeInsets.only(bottom: 10),
+      child: ClubGroup(
+        padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+        onTap: () => _view(
+          notice
+              ? ClubNoticeDetailScreen(
+                  clubId: club['id'] as String,
+                  noticeId: item['target_id'] as String,
+                  api: _api,
+                )
+              : ClubRunDetailScreen(
+                  clubId: club['id'] as String,
+                  runId: item['target_id'] as String,
+                  api: _api,
                 ),
-          title: Text(
-            (item['current_notice_title'] ??
-                    item['current_run_title'] ??
-                    item['title'])
-                as String,
-          ),
-          subtitle: Text(
-            '${const {'notice_created': '공지', 'run_created': '러닝 모집', 'run_updated': '러닝 변경', 'run_cancelled': '러닝 취소'}[item['type']] ?? ''} · ${clubDate(item['created_at'])}',
-          ),
-          onTap: () => _view(
-            notice
-                ? ClubNoticeDetailScreen(
-                    clubId: club['id'] as String,
-                    noticeId: item['target_id'] as String,
-                    api: _api,
-                  )
-                : ClubRunDetailScreen(
-                    clubId: club['id'] as String,
-                    runId: item['target_id'] as String,
-                    api: _api,
+        ),
+        child: Row(
+          children: [
+            SizedBox.square(
+              dimension: 44,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: item['thumbnail_url'] == null
+                    ? ColoredBox(
+                        color: t.soft,
+                        child: Center(
+                          child: RunlineIcon(
+                            notice
+                                ? RunlineIcons.megaphone
+                                : RunlineIcons.runner,
+                            size: 22,
+                            color: t.tint,
+                            strokeWidth: 1.8,
+                          ),
+                        ),
+                      )
+                    : RunlineImage(
+                        path: item['thumbnail_url'] as String,
+                        api: _api,
+                      ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    (item['current_notice_title'] ??
+                            item['current_run_title'] ??
+                            item['title'])
+                        as String,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: t.label,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-          ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${const {'notice_created': '공지', 'run_created': '러닝 모집', 'run_updated': '러닝 변경', 'run_cancelled': '러닝 취소'}[item['type']] ?? ''} · ${clubDate(item['created_at'])}',
+                    style: TextStyle(color: t.secondary, fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
+            RunlineIcon(
+              RunlineIcons.chevronRight,
+              size: 16,
+              strokeWidth: 2.2,
+              color: t.tertiary,
+            ),
+          ],
         ),
       ),
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final club = _club;
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 8, 0),
-          child: Row(
+  Widget _headerButton(String tooltip, String icon, VoidCallback? onPressed) =>
+      IconButton(
+        tooltip: tooltip,
+        onPressed: onPressed,
+        icon: RunlineIcon(icon, size: 24, color: context.tokens.tint),
+      );
+
+  Widget _action(
+    String label,
+    String icon,
+    VoidCallback onPressed, {
+    int badge = 0,
+  }) {
+    final t = context.tokens;
+    final tile = Material(
+      color: t.grouped,
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onPressed,
+        child: SizedBox(
+          height: 76,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Expanded(
-                child: Text(
-                  '클럽',
-                  style: Theme.of(context).textTheme.headlineMedium,
+              RunlineIcon(icon, size: 24, color: t.tint, strokeWidth: 1.8),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                maxLines: 1,
+                style: TextStyle(
+                  color: t.label,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
-              IconButton(
-                tooltip: '내 프로필 편집',
-                onPressed: _busy
-                    ? null
-                    : () => _view(ClubProfileEditorScreen(api: _api)),
-                icon: const Icon(Icons.manage_accounts_outlined),
-              ),
-              if (!_loading && _error == null && club == null) ...[
-                IconButton(
-                  tooltip: '클럽 검색',
-                  onPressed: _busy ? null : _search,
-                  icon: const Icon(Icons.search),
-                ),
-                IconButton(
-                  tooltip: '클럽 만들기',
-                  onPressed: _busy
-                      ? null
-                      : () => _view(
-                          ClubImageComposeScreen(
-                            kind: ClubImageComposeKind.clubCreate,
-                            api: _api,
-                          ),
-                        ),
-                  icon: const Icon(Icons.add_circle_outline),
-                ),
-              ],
-              if (!_loading && _error == null && club != null)
-                IconButton(
-                  tooltip: '클럽 설정',
-                  onPressed: _busy
-                      ? null
-                      : () => _view(
-                          ClubSettingsScreen(
-                            clubId: club['id'] as String,
-                            api: _api,
-                          ),
-                        ),
-                  icon: const Icon(Icons.settings_outlined),
-                ),
             ],
           ),
         ),
-        if (_busy) const LinearProgressIndicator(),
-        Expanded(
-          child: _loading
-              ? const Center(child: CircularProgressIndicator())
-              : _error != null
-              ? ClubLoadError(error: _error!, retry: _load)
-              : ClubPagedList(
-                  controller: _list,
-                  onRefresh: _load,
-                  emptyText: club == null
-                      ? '검색된 클럽이 없어요.'
-                      : '아직 등록된 클럽 소식이 없어요.',
-                  itemBuilder: _entry,
-                  header: [
-                    if (club == null) ...[
-                      Text(
-                        _query.isEmpty && _region.isEmpty
-                            ? '클럽에 가입하고 함께 달려보세요.\n추천 클럽'
-                            : '검색 결과 · $_query $_region',
-                      ),
-                      if (_query.isNotEmpty || _region.isNotEmpty)
-                        TextButton(
-                          onPressed: () {
-                            _query = '';
-                            _region = '';
-                            _load();
-                          },
-                          child: const Text('추천 클럽 보기'),
+      ),
+    );
+    if (badge <= 0) return tile;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        SizedBox(width: double.infinity, child: tile),
+        Positioned(right: 6, top: 6, child: Badge.count(count: badge)),
+      ],
+    );
+  }
+
+  List<Widget> _clubHeader(ClubMap club) {
+    final t = context.tokens;
+    final description = club['description'] as String;
+    final actions = [
+      _action(
+        '공지',
+        RunlineIcons.megaphone,
+        () => _view(
+          ClubNoticesScreen(
+            clubId: club['id'] as String,
+            owner: _owner,
+            api: _api,
+          ),
+        ),
+      ),
+      _action(
+        '멤버',
+        RunlineIcons.people,
+        () => _view(
+          ClubMembersScreen(
+            clubId: club['id'] as String,
+            membership: _membership!,
+            api: _api,
+          ),
+        ),
+      ),
+      _action(
+        '클럽 러닝',
+        RunlineIcons.runner,
+        () => _view(ClubRunningScreen(clubId: club['id'] as String, api: _api)),
+      ),
+      _action(
+        '채팅',
+        RunlineIcons.feed,
+        () => _view(
+          ClubChatScreen(
+            clubId: club['id'] as String,
+            clubName: club['name'] as String,
+            api: _api,
+          ),
+        ),
+        badge: _unread,
+      ),
+    ];
+    return [
+      ClubGroup(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  _image(club, 56),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          club['name'] as String,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: t.label,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                    ] else ...[
-                      AppCard(
-                        child: Row(
-                          children: [
-                            _image(club, 64),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    club['name'] as String,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleLarge,
-                                  ),
-                                  Text(
-                                    '${club['region']} · 멤버 ${club['member_count']}명',
-                                  ),
-                                  if ((club['description'] as String)
-                                      .isNotEmpty)
-                                    Text(
-                                      club['description'] as String,
-                                      maxLines: 3,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ],
+                        const SizedBox(height: 2),
+                        Text(
+                          '멤버 ${club['member_count']}명 · ${club['region']}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: t.secondary, fontSize: 13),
                         ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (description.isNotEmpty)
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  border: Border(
+                    top: BorderSide(color: t.separator, width: .5),
+                  ),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                  child: Text(
+                    description,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: t.label,
+                      fontSize: 15,
+                      height: 1.35,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 20),
+      Row(
+        children: [
+          for (final (index, action) in actions.indexed) ...[
+            if (index > 0) const SizedBox(width: 8),
+            Expanded(child: action),
+          ],
+        ],
+      ),
+      if (_chatUnavailable)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(
+            '채팅 미확인 수를 불러오지 못했어요. 채팅에서 다시 연결할 수 있어요.',
+            style: TextStyle(color: t.secondary, fontSize: 13),
+          ),
+        ),
+      const SizedBox(height: 28),
+      Text(
+        '클럽 소식',
+        style: TextStyle(
+          color: t.label,
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      const SizedBox(height: 12),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final club = _club;
+    return ColoredBox(
+      color: t.bg,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 8, 0),
+            child: SizedBox(
+              height: 52,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: Text(
+                      '클럽',
+                      style: TextStyle(
+                        color: t.label,
+                        fontSize: 34,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -.4,
+                        height: 41 / 34,
                       ),
-                      const SizedBox(height: 16),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
-                        children: [
-                          IconLabelAction(
-                            label: '공지',
-                            icon: Icons.campaign_outlined,
-                            onPressed: () => _view(
-                              ClubNoticesScreen(
-                                clubId: club['id'] as String,
-                                owner: _owner,
+                    ),
+                  ),
+                  _headerButton(
+                    '내 프로필 편집',
+                    RunlineIcons.person,
+                    _busy
+                        ? null
+                        : () => _view(ClubProfileEditorScreen(api: _api)),
+                  ),
+                  if (!_loading && _error == null && club == null) ...[
+                    _headerButton(
+                      '클럽 검색',
+                      RunlineIcons.search,
+                      _busy ? null : _search,
+                    ),
+                    _headerButton(
+                      '클럽 만들기',
+                      RunlineIcons.plus,
+                      _busy
+                          ? null
+                          : () => _view(
+                              ClubImageComposeScreen(
+                                kind: ClubImageComposeKind.clubCreate,
                                 api: _api,
                               ),
                             ),
-                          ),
-                          IconLabelAction(
-                            label: '멤버',
-                            icon: Icons.people_outline,
-                            onPressed: () => _view(
-                              ClubMembersScreen(
-                                clubId: club['id'] as String,
-                                membership: _membership!,
-                                api: _api,
-                              ),
-                            ),
-                          ),
-                          IconLabelAction(
-                            label: '클럽 러닝',
-                            icon: Icons.directions_run,
-                            onPressed: () => _view(
-                              ClubRunningScreen(
+                    ),
+                  ],
+                  if (!_loading && _error == null && club != null)
+                    IconButton(
+                      tooltip: '클럽 설정',
+                      onPressed: _busy
+                          ? null
+                          : () => _view(
+                              ClubSettingsScreen(
                                 clubId: club['id'] as String,
                                 api: _api,
                               ),
                             ),
-                          ),
-                          Badge.count(
-                            count: _unread,
-                            isLabelVisible: _unread > 0,
-                            child: IconLabelAction(
-                              label: '채팅',
-                              icon: Icons.chat_bubble_outline,
-                              onPressed: () => _view(
-                                ClubChatScreen(
-                                  clubId: club['id'] as String,
-                                  clubName: club['name'] as String,
-                                  api: _api,
+                      icon: RunlineIcon(
+                        RunlineIcons.gear,
+                        size: 24,
+                        color: t.tint,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          if (_busy) const LinearProgressIndicator(),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _error != null
+                ? ClubLoadError(error: _error!, retry: _load)
+                : Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: AppLayout.maxContentWidth,
+                      ),
+                      child: ClubPagedList(
+                        controller: _list,
+                        onRefresh: _load,
+                        emptyText: club == null
+                            ? '검색된 클럽이 없어요.'
+                            : '아직 등록된 클럽 소식이 없어요.',
+                        itemBuilder: _entry,
+                        header: [
+                          if (club == null) ...[
+                            Text(
+                              _query.isEmpty && _region.isEmpty
+                                  ? '클럽에 가입하고 함께 달려보세요.'
+                                  : '검색 결과 · $_query $_region',
+                              style: TextStyle(
+                                color: t.secondary,
+                                fontSize: 15,
+                              ),
+                            ),
+                            if (_query.isNotEmpty || _region.isNotEmpty)
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: TextButton(
+                                  onPressed: () {
+                                    _query = '';
+                                    _region = '';
+                                    _load();
+                                  },
+                                  child: const Text('추천 클럽 보기'),
                                 ),
                               ),
-                            ),
-                          ),
+                            if (_query.isEmpty && _region.isEmpty) ...[
+                              const SizedBox(height: 20),
+                              Text(
+                                '추천 클럽',
+                                style: TextStyle(
+                                  color: t.label,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 12),
+                          ] else
+                            ..._clubHeader(club),
                         ],
                       ),
-                      if (_chatUnavailable)
-                        const Padding(
-                          padding: EdgeInsets.only(top: 8),
-                          child: Text(
-                            '채팅 미확인 수를 불러오지 못했어요. 채팅에서 다시 연결할 수 있어요.',
-                          ),
-                        ),
-                      const SizedBox(height: 16),
-                      Text(
-                        '클럽 소식',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 12),
-                    ],
-                  ],
-                ),
-        ),
-      ],
+                    ),
+                  ),
+          ),
+        ],
+      ),
     );
   }
 }

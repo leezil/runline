@@ -17,18 +17,32 @@ abstract final class RunlineIcons {
   static const list = 'M8 6h12 M8 12h12 M8 18h12 M4 6h.01 M4 12h.01 M4 18h.01';
   static const grid = 'M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z';
   static const share = 'M12 15V3 M7.5 7.5 12 3l4.5 4.5 M5 13v7h14v-7';
-  static const person = 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z M4 21c0-4 3.6-7 8-7s8 3 8 7';
+  static const person =
+      'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z M4 21c0-4 3.6-7 8-7s8 3 8 7';
 
   /// 홈 상단 설정 버튼 (가로 슬라이더 2줄).
   static const close = 'M6 6l12 12 M18 6 6 18';
   static const chevronLeft = 'M15 5l-7 7 7 7';
   static const check = 'M5 12l5 5 9-10';
   static const search = 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Z M20 20l-4-4';
-  static const pin = 'M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21Z M12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z';
-  static const heart = 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z';
-  static const star = 'M12 3l2.6 5.6 6 .6-4.5 4 1.3 6-5.4-3.1-5.4 3.1 1.3-6-4.5-4 6-.6L12 3Z';
+  static const pin =
+      'M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21Z M12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z';
+  static const heart =
+      'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z';
+  static const star =
+      'M12 3l2.6 5.6 6 .6-4.5 4 1.3 6-5.4-3.1-5.4 3.1 1.3-6-4.5-4 6-.6L12 3Z';
   static const moon = 'M19 14.5A7.5 7.5 0 1 1 9.5 5 6 6 0 0 0 19 14.5Z';
   static const trash = 'M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13';
+  static const gear =
+      'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z';
+  static const megaphone = 'M4 10v4h3l6 4V6L7 10H4Z M17 9a4 4 0 0 1 0 6';
+  static const runner =
+      'M13 4a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z M7 22l3-6 3 2v5 M10 16l1-6 4 3h4 M11 10 8 9l-3 3';
+  static const people =
+      'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z M2 21c0-3.9 3.1-7 7-7s7 3.1 7 7';
+  static const calendar = 'M4 5h16v15H4z M4 10h16 M9 3v4 M15 3v4';
+  static const plus = 'M12 5v14 M5 12h14';
+  static const send = 'M5 12h13 M13 6l6 6-6 6';
   static const lock = 'M5 11h14v10H5z M8 11V8a4 4 0 0 1 8 0v3';
   static const pause = 'M8 5v14 M16 5v14';
 
@@ -87,7 +101,13 @@ class RunlineIcon extends StatelessWidget {
     final icon = SizedBox.square(
       dimension: resolvedSize,
       child: CustomPaint(
-        painter: _SvgStrokePainter(_parse(data), resolvedColor, strokeWidth, viewBox, fill),
+        painter: _SvgStrokePainter(
+          _parse(data),
+          resolvedColor,
+          strokeWidth,
+          viewBox,
+          fill,
+        ),
       ),
     );
     return semanticLabel == null
@@ -96,11 +116,18 @@ class RunlineIcon extends StatelessWidget {
   }
 
   static final _cache = <String, Path>{};
-  static Path _parse(String d) => _cache.putIfAbsent(d, () => _SvgPathParser(d).parse());
+  static Path _parse(String d) =>
+      _cache.putIfAbsent(d, () => _SvgPathParser(d).parse());
 }
 
 class _SvgStrokePainter extends CustomPainter {
-  _SvgStrokePainter(this.path, this.color, this.strokeWidth, this.viewBox, this.fill);
+  _SvgStrokePainter(
+    this.path,
+    this.color,
+    this.strokeWidth,
+    this.viewBox,
+    this.fill,
+  );
 
   final Path path;
   final Color color;
@@ -145,7 +172,9 @@ class _SvgPathParser {
   final String source;
   int _i = 0;
 
-  static final _token = RegExp(r'[MmLlHhVvCcSsQqAaZz]|-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?');
+  static final _token = RegExp(
+    r'[MmLlHhVvCcSsQqAaZz]|-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?',
+  );
 
   Path parse() {
     final tokens = _token.allMatches(source).map((m) => m.group(0)!).toList();
@@ -160,7 +189,9 @@ class _SvgPathParser {
     bool flag() {
       // 플래그는 "0 1"처럼 붙어 있을 수 있음 (예: "a4 4 0 1 0")
       final t = tokens[_i];
-      if (t.length > 1 && (t.startsWith('0') || t.startsWith('1')) && !t.contains('.')) {
+      if (t.length > 1 &&
+          (t.startsWith('0') || t.startsWith('1')) &&
+          !t.contains('.')) {
         tokens[_i] = t.substring(1);
         return t[0] == '1';
       }

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../app/runline_tokens.dart';
 import '../../shared/media/runline_api.dart';
+import '../../shared/widgets/runline_icon.dart';
 
 typedef ClubMap = Map<String, dynamic>;
 
@@ -262,4 +264,126 @@ class ClubLoadError extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// 클럽 하위 화면 공통 상단 바 (시안 17~20 SubHeader).
+/// 둥근 회색 뒤로 버튼, 가운데 굵은 제목, 오른쪽 동작, 아래 얇은 구분선.
+PreferredSizeWidget clubAppBar(
+  BuildContext context,
+  String title, {
+  List<Widget> actions = const [],
+}) {
+  final t = context.tokens;
+  return AppBar(
+    backgroundColor: t.bg,
+    surfaceTintColor: Colors.transparent,
+    scrolledUnderElevation: 0,
+    elevation: 0,
+    centerTitle: true,
+    leadingWidth: 60,
+    leading: Navigator.of(context).canPop()
+        ? Padding(
+            padding: const EdgeInsets.only(left: 8),
+            child: Center(
+              child: IconButton(
+                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                onPressed: () => Navigator.of(context).maybePop(),
+                style: IconButton.styleFrom(
+                  backgroundColor: t.fill,
+                  fixedSize: const Size(44, 44),
+                ),
+                icon: RunlineIcon(
+                  RunlineIcons.chevronLeft,
+                  size: 22,
+                  strokeWidth: 2.4,
+                  color: t.label,
+                ),
+              ),
+            ),
+          )
+        : null,
+    title: Text(
+      title,
+      style: TextStyle(
+        color: t.label,
+        fontSize: 17,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+    actionsIconTheme: IconThemeData(color: t.tint),
+    actions: [...actions, const SizedBox(width: 4)],
+    bottom: PreferredSize(
+      preferredSize: const Size.fromHeight(.5),
+      child: ColoredBox(
+        color: t.separator,
+        child: const SizedBox(height: .5, width: double.infinity),
+      ),
+    ),
+  );
+}
+
+/// 핑크 알약 표시 (시안의 모집중·운영진·고정).
+class ClubPill extends StatelessWidget {
+  const ClubPill(this.label, {super.key, this.icon, this.muted = false});
+  final String label;
+  final Widget? icon;
+
+  /// true면 회색 바탕 (마감·취소처럼 강조하지 않을 상태).
+  final bool muted;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Container(
+      height: 24,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(
+        color: muted ? t.fill : t.accent,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[icon!, const SizedBox(width: 4)],
+          Text(
+            label,
+            style: TextStyle(
+              color: muted ? t.secondary : t.ink,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 둥근 회색 묶음 카드 (시안 grouped 20px).
+class ClubGroup extends StatelessWidget {
+  const ClubGroup({
+    super.key,
+    required this.child,
+    this.onTap,
+    this.padding = EdgeInsets.zero,
+    this.color,
+  });
+  final Widget child;
+  final VoidCallback? onTap;
+  final EdgeInsetsGeometry padding;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Material(
+      color: color ?? t.grouped,
+      borderRadius: BorderRadius.circular(20),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(padding: padding, child: child),
+      ),
+    );
+  }
 }

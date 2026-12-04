@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../app/app_spacing.dart';
+import '../../app/runline_tokens.dart';
 import '../../shared/media/runline_api.dart';
+import '../../shared/widgets/runline_icon.dart';
 import '../../shared/media/runline_image.dart';
 import 'club_ui.dart';
 import 'club_files.dart';
@@ -55,34 +58,92 @@ class _ClubNoticesScreenState extends State<ClubNoticesScreen> {
     await _detail(id);
   }
 
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('공지'),
-      actions: [
-        if (widget.owner)
-          IconButton(
-            tooltip: '공지 작성',
-            onPressed: _create,
-            icon: const Icon(Icons.edit_square),
-          ),
-      ],
-    ),
-    body: ClubPagedList(
-      controller: _list,
-      emptyText: '등록된 공지가 없어요.',
-      itemBuilder: (notice) => ListTile(
-        leading: notice['pinned'] == true
-            ? const Icon(Icons.push_pin)
-            : const Icon(Icons.article_outlined),
-        title: Text(notice['title'] as String),
-        subtitle: Text(
-          '${notice['author_nickname']} · ${clubDate(notice['created_at'])} · 첨부 ${notice['attachment_count']}개',
-        ),
+  Widget _notice(ClubMap notice) {
+    final t = context.tokens;
+    final pinned = notice['pinned'] == true;
+    final files = (notice['attachment_count'] as num?)?.toInt() ?? 0;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: ClubGroup(
+        color: pinned ? t.soft : null,
+        padding: const EdgeInsets.fromLTRB(16, 14, 14, 16),
         onTap: () => _detail(notice['id'] as String),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                if (pinned) ...[
+                  ClubPill(
+                    '고정',
+                    icon: RunlineIcon(RunlineIcons.pin, size: 13, color: t.ink),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                Expanded(
+                  child: Text(
+                    '${clubDate(notice['created_at'])} · ${notice['author_nickname']}${files > 0 ? ' · 첨부 $files개' : ''}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: t.secondary, fontSize: 13),
+                  ),
+                ),
+                RunlineIcon(
+                  RunlineIcons.chevronRight,
+                  size: 16,
+                  strokeWidth: 2.2,
+                  color: t.tertiary,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              notice['title'] as String,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: t.label,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Scaffold(
+      backgroundColor: t.bg,
+      appBar: clubAppBar(
+        context,
+        '공지',
+        actions: [
+          if (widget.owner)
+            IconButton(
+              tooltip: '공지 작성',
+              onPressed: _create,
+              icon: RunlineIcon(RunlineIcons.pencil, size: 22, color: t.tint),
+            ),
+        ],
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: AppLayout.maxContentWidth,
+          ),
+          child: ClubPagedList(
+            controller: _list,
+            emptyText: '등록된 공지가 없어요.',
+            itemBuilder: _notice,
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class ClubNoticeDetailScreen extends StatefulWidget {
@@ -272,8 +333,10 @@ class _ClubNoticeDetailScreenState extends State<ClubNoticeDetailScreen> {
     return PopScope(
       canPop: !_busy,
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text('공지 상세'),
+        backgroundColor: context.tokens.bg,
+        appBar: clubAppBar(
+          context,
+          '공지 상세',
           actions: [
             if (_owner && notice != null)
               PopupMenuButton<String>(
@@ -307,16 +370,46 @@ class _ClubNoticeDetailScreenState extends State<ClubNoticeDetailScreen> {
                   padding: const EdgeInsets.all(20),
                   physics: const AlwaysScrollableScrollPhysics(),
                   children: [
-                    if (notice['pinned'] == true) const Text('📌 고정 공지'),
+                    if (notice['pinned'] == true)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: ClubPill(
+                            '고정 공지',
+                            icon: RunlineIcon(
+                              RunlineIcons.pin,
+                              size: 13,
+                              color: context.tokens.ink,
+                            ),
+                          ),
+                        ),
+                      ),
                     Text(
                       notice['title'] as String,
-                      style: Theme.of(context).textTheme.headlineSmall,
+                      style: TextStyle(
+                        color: context.tokens.label,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
+                    const SizedBox(height: 4),
                     Text(
                       '${notice['author_nickname']} · ${clubDate(notice['created_at'])}',
+                      style: TextStyle(
+                        color: context.tokens.secondary,
+                        fontSize: 13,
+                      ),
                     ),
                     const SizedBox(height: 16),
-                    SelectableText(notice['content'] as String),
+                    SelectableText(
+                      notice['content'] as String,
+                      style: TextStyle(
+                        color: context.tokens.label,
+                        fontSize: 16,
+                        height: 1.5,
+                      ),
+                    ),
                     const Divider(height: 32),
                     for (final file in attachments) ...[
                       if (file['image_url'] != null)

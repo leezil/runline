@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../app/app_spacing.dart';
+import '../../app/runline_tokens.dart';
 import '../../shared/media/runline_api.dart';
+import '../../shared/widgets/runline_icon.dart';
 import '../feed/feed_profile_screen.dart';
 import '../feed/widgets/feed_avatar.dart';
 import 'club_ui.dart';
@@ -86,68 +89,147 @@ class _ClubMembersScreenState extends State<ClubMembersScreen> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('멤버')),
-    body: Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: TextField(
-            controller: _search,
-            maxLength: 30,
-            textInputAction: TextInputAction.search,
-            decoration: InputDecoration(
-              labelText: '닉네임 검색',
-              suffixIcon: IconButton(
-                tooltip: '멤버 검색',
-                onPressed: _busy ? null : _find,
-                icon: const Icon(Icons.search),
-              ),
+  Widget _member(ClubMap member) {
+    final t = context.tokens;
+    final me = member['id'] == widget.membership['id'];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: ClubGroup(
+        padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => FeedProfileScreen(
+              userId: member['user_id'] as String,
+              api: _api,
             ),
-            onSubmitted: (_) => _find(),
           ),
         ),
-        if (_busy) const LinearProgressIndicator(),
-        Expanded(
-          child: ClubPagedList(
-            controller: _list,
-            emptyText: '검색된 멤버가 없어요.',
-            itemBuilder: (member) => ListTile(
-              leading: FeedAvatar(
-                name: member['nickname'] as String,
-                avatarUrl: member['avatar_url'] as String?,
-                api: _api,
-              ),
-              title: Text(
-                member['nickname'] as String,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              subtitle: Text(member['role'] == 'owner' ? '클럽장' : '멤버'),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => FeedProfileScreen(
-                    userId: member['user_id'] as String,
-                    api: _api,
+        child: Row(
+          children: [
+            FeedAvatar(
+              name: member['nickname'] as String,
+              avatarUrl: member['avatar_url'] as String?,
+              api: _api,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      member['nickname'] as String,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: t.label,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
+                  if (me) ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      width: 22,
+                      height: 22,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: t.strong,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Text(
+                        '나',
+                        style: TextStyle(
+                          color: t.onStrong,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            if (member['role'] == 'owner') ...[
+              const ClubPill('클럽장'),
+              const SizedBox(width: 8),
+            ],
+            if (_owner && !me)
+              PopupMenuButton<String>(
+                enabled: !_busy,
+                tooltip: '멤버 관리',
+                iconColor: t.secondary,
+                onSelected: (action) => _manage(member, action),
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'transfer', child: Text('클럽장 위임')),
+                  PopupMenuItem(value: 'kick', child: Text('강퇴')),
+                ],
+              )
+            else
+              const SizedBox(width: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Scaffold(
+      backgroundColor: t.bg,
+      appBar: clubAppBar(context, '멤버'),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: AppLayout.maxContentWidth,
+          ),
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: TextField(
+                  controller: _search,
+                  maxLength: 30,
+                  textInputAction: TextInputAction.search,
+                  style: TextStyle(color: t.label, fontSize: 17),
+                  decoration: InputDecoration(
+                    hintText: '이름으로 찾기',
+                    hintStyle: TextStyle(color: t.secondary, fontSize: 17),
+                    counterText: '',
+                    filled: true,
+                    fillColor: t.fill,
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
+                    prefixIcon: IconButton(
+                      tooltip: '멤버 검색',
+                      onPressed: _busy ? null : _find,
+                      icon: RunlineIcon(
+                        RunlineIcons.search,
+                        size: 20,
+                        color: t.secondary,
+                      ),
+                    ),
+                  ),
+                  onSubmitted: (_) => _find(),
                 ),
               ),
-              trailing: _owner && member['id'] != widget.membership['id']
-                  ? PopupMenuButton<String>(
-                      enabled: !_busy,
-                      tooltip: '멤버 관리',
-                      onSelected: (action) => _manage(member, action),
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(value: 'transfer', child: Text('클럽장 위임')),
-                        PopupMenuItem(value: 'kick', child: Text('강퇴')),
-                      ],
-                    )
-                  : null,
-            ),
+              if (_busy) const LinearProgressIndicator(),
+              Expanded(
+                child: ClubPagedList(
+                  controller: _list,
+                  emptyText: '검색된 멤버가 없어요.',
+                  itemBuilder: _member,
+                ),
+              ),
+            ],
           ),
         ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
