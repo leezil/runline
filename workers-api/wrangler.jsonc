@@ -18,6 +18,7 @@
 	"hyperdrive": [
 		{
 			"binding": "HYPERDRIVE",
+			// SQL result caching must be disabled on this resource: npm run db:disable-cache.
 			"id": "c83c7b825bcd4017ab1e872a76ec2b03"
 		}
 	],

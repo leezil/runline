@@ -32,6 +32,9 @@ class _FeedScreenState extends State<FeedScreen> {
   void initState() {
     super.initState();
     _api.session.addListener(_sessionChanged);
+    _api.profileChanges.addListener(_sessionChanged);
+    _api.postsChanges.addListener(_sessionChanged);
+    _api.followChanges.addListener(_followChanged);
     _load(reset: true);
   }
 
@@ -42,7 +45,19 @@ class _FeedScreenState extends State<FeedScreen> {
       (oldWidget.api ?? RunlineApi.instance).session.removeListener(
         _sessionChanged,
       );
+      (oldWidget.api ?? RunlineApi.instance).profileChanges.removeListener(
+        _sessionChanged,
+      );
+      (oldWidget.api ?? RunlineApi.instance).postsChanges.removeListener(
+        _sessionChanged,
+      );
+      (oldWidget.api ?? RunlineApi.instance).followChanges.removeListener(
+        _followChanged,
+      );
       _api.session.addListener(_sessionChanged);
+      _api.profileChanges.addListener(_sessionChanged);
+      _api.postsChanges.addListener(_sessionChanged);
+      _api.followChanges.addListener(_followChanged);
       _load(reset: true);
     }
   }
@@ -50,11 +65,20 @@ class _FeedScreenState extends State<FeedScreen> {
   @override
   void dispose() {
     _api.session.removeListener(_sessionChanged);
+    _api.profileChanges.removeListener(_sessionChanged);
+    _api.postsChanges.removeListener(_sessionChanged);
+    _api.followChanges.removeListener(_followChanged);
     super.dispose();
   }
 
   void _sessionChanged() {
     _load(reset: true);
+  }
+
+  void _followChanged() {
+    if (_api.followChanges.value != null && _timeline == 'following') {
+      _load(reset: true);
+    }
   }
 
   Future<void> _load({bool reset = false}) async {
@@ -120,7 +144,9 @@ class _FeedScreenState extends State<FeedScreen> {
         ),
       ),
     );
-    if (mounted && changed) await _load(reset: true);
+    if (mounted && changed && _timeline != 'following') {
+      await _load(reset: true);
+    }
   }
 
   Future<void> _openPost(String postId) async {
@@ -134,7 +160,9 @@ class _FeedScreenState extends State<FeedScreen> {
         ),
       ),
     );
-    if (mounted && changed) await _load(reset: true);
+    if (mounted && changed && _timeline != 'following') {
+      await _load(reset: true);
+    }
   }
 
   @override
@@ -161,7 +189,7 @@ class _FeedScreenState extends State<FeedScreen> {
                 onPressed: !_api.session.isSignedIn
                     ? null
                     : () async {
-                        final saved = await Navigator.of(context).push<bool>(
+                        await Navigator.of(context).push<bool>(
                           MaterialPageRoute(
                             builder: (_) => ImageComposeScreen(
                               kind: ImageComposeKind.feed,
@@ -169,7 +197,6 @@ class _FeedScreenState extends State<FeedScreen> {
                             ),
                           ),
                         );
-                        if (saved == true && mounted) await _load(reset: true);
                       },
                 icon: const Icon(Icons.edit_square),
                 tooltip: '게시글 작성',
