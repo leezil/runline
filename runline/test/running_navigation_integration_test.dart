@@ -41,6 +41,42 @@ GpsPoint point(
 );
 
 void main() {
+  for (final useBack in [false, true]) {
+    testWidgets('completed course returns to home (back: $useBack)', (tester) async {
+      final navigator = GlobalKey<NavigatorState>();
+      final source = FakeRunningLocation();
+      await tester.pumpWidget(MaterialApp(
+        navigatorKey: navigator,
+        home: const Scaffold(body: Text('홈')),
+      ));
+      navigator.currentState!.push(MaterialPageRoute<void>(
+        builder: (_) => const Scaffold(body: Text('추천 코스 선택')),
+      ));
+      await tester.pumpAndSettle();
+      navigator.currentState!.push(MaterialPageRoute<void>(
+        builder: (_) => RunningScreen(
+          selectedRoute: course(),
+          location: source,
+          history: FakeRunningHistory(),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('종료'));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+      expect(find.text('러닝 결과'), findsOneWidget);
+      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, '확인')).onPressed, isNotNull);
+      if (useBack) {
+        await tester.binding.handlePopRoute();
+      } else {
+        await tester.tap(find.text('확인'));
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('홈'), findsOneWidget);
+      expect(navigator.currentState!.canPop(), isFalse);
+      await source.controller.close();
+    });
+  }
   testWidgets(
     'storage open failure can be retried after finish without discarding GPS',
     (tester) async {
