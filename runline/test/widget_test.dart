@@ -98,6 +98,9 @@ void main() {
           )
           .first,
     );
+    // scrollUntilVisible은 항목이 빌드될 때까지만 스크롤하므로 탭바 뒤에 가려질 수 있다.
+    await tester.ensureVisible(find.text('자유 러닝'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('자유 러닝'));
     await tester.pumpAndSettle();
     expect(find.text('러닝 기록 상세'), findsOneWidget);

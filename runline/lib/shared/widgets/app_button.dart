@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 
-import '../../app/app_colors.dart';
 import '../../app/app_spacing.dart';
+import '../../app/runline_tokens.dart';
 
 enum AppButtonVariant { primary, outlined, text, danger }
 
 enum AppButtonSize { medium, large }
 
 /// Shared button for primary actions, secondary outline actions, and text links.
+///
+/// primary: 핑크(accent) 채움 + ink 글자. 시안의 PrimaryButton.
 class AppButton extends StatelessWidget {
   const AppButton({
     super.key,
@@ -29,18 +31,23 @@ class AppButton extends StatelessWidget {
   final bool isLoading;
 
   double get _height => switch (size) {
-    AppButtonSize.medium => 48,
+    AppButtonSize.medium => 50,
     AppButtonSize.large => 56,
   };
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final isEnabled = onPressed != null && !isLoading;
     final foregroundColor = switch (variant) {
-      AppButtonVariant.primary => Colors.white,
-      AppButtonVariant.outlined || AppButtonVariant.text => AppColors.primary,
+      AppButtonVariant.primary => t.ink,
+      AppButtonVariant.outlined || AppButtonVariant.text => t.tint,
       AppButtonVariant.danger => Colors.white,
     };
+    const textStyle = TextStyle(fontSize: 17, fontWeight: FontWeight.w600);
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppRadius.button),
+    );
 
     final child = isLoading
         ? SizedBox(
@@ -63,37 +70,45 @@ class AppButton extends StatelessWidget {
       AppButtonVariant.primary => FilledButton(
         onPressed: isEnabled ? onPressed : null,
         style: FilledButton.styleFrom(
-          backgroundColor: AppColors.primary,
+          backgroundColor: t.accent,
           foregroundColor: foregroundColor,
-          disabledBackgroundColor: AppColors.border,
-          disabledForegroundColor: AppColors.subText,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          disabledBackgroundColor: t.fill,
+          disabledForegroundColor: t.tertiary,
+          textStyle: textStyle,
+          shape: shape,
         ),
         child: child,
       ),
       AppButtonVariant.outlined => OutlinedButton(
         onPressed: isEnabled ? onPressed : null,
         style: OutlinedButton.styleFrom(
+          backgroundColor: t.card,
           foregroundColor: foregroundColor,
-          disabledForegroundColor: AppColors.subText,
-          side: const BorderSide(color: AppColors.border),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          disabledForegroundColor: t.tertiary,
+          side: BorderSide(color: t.separator),
+          textStyle: textStyle,
+          shape: shape,
         ),
         child: child,
       ),
       AppButtonVariant.text => TextButton(
         onPressed: isEnabled ? onPressed : null,
-        style: TextButton.styleFrom(foregroundColor: foregroundColor),
+        style: TextButton.styleFrom(
+          foregroundColor: foregroundColor,
+          disabledForegroundColor: t.tertiary,
+          textStyle: textStyle.copyWith(fontWeight: FontWeight.w500),
+        ),
         child: child,
       ),
       AppButtonVariant.danger => FilledButton(
         onPressed: isEnabled ? onPressed : null,
         style: FilledButton.styleFrom(
-          backgroundColor: const Color(0xFFD92D20),
+          backgroundColor: t.red,
           foregroundColor: foregroundColor,
-          disabledBackgroundColor: AppColors.border,
-          disabledForegroundColor: AppColors.subText,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          disabledBackgroundColor: t.fill,
+          disabledForegroundColor: t.tertiary,
+          textStyle: textStyle,
+          shape: shape,
         ),
         child: child,
       ),

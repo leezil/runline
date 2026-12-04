@@ -1,36 +1,237 @@
 import 'package:flutter/material.dart';
 
-import 'app_colors.dart';
+import 'app_spacing.dart';
+import 'runline_tokens.dart';
 
+/// RUNLINE 테마. 기준 시안: docs/design/RunlinePrototype.jsx
+///
+/// 현재 앱에는 [light]만 연결되어 있습니다. [dark]는 모든 화면이
+/// [RunlineTokens]로 옮겨진 뒤 `MaterialApp.darkTheme`에 연결합니다.
 abstract final class AppTheme {
-  static final light = ThemeData(
-    useMaterial3: true,
-    scaffoldBackgroundColor: AppColors.background,
-    colorScheme: ColorScheme.fromSeed(
-      seedColor: AppColors.primary,
-      brightness: Brightness.light,
-      surface: AppColors.surface,
-    ),
-    textTheme: const TextTheme(
-      headlineLarge: TextStyle(
-        color: AppColors.text,
-        fontSize: 32,
-        fontWeight: FontWeight.w800,
-        letterSpacing: -0.8,
+  static final light = _build(RunlineTokens.light, Brightness.light);
+  static final dark = _build(RunlineTokens.dark, Brightness.dark);
+
+  /// 시안 FONT 스택 중 기기에 있는 것을 순서대로 사용.
+  static const _fontFallback = [
+    'SF Pro Text',
+    'Apple SD Gothic Neo',
+    'Pretendard',
+    'Noto Sans KR',
+  ];
+
+  static ThemeData _build(RunlineTokens t, Brightness brightness) {
+    final isLight = brightness == Brightness.light;
+    final onTint = isLight ? Colors.white : Colors.black;
+
+    final colorScheme = ColorScheme.fromSeed(
+      seedColor: t.accent,
+      brightness: brightness,
+    ).copyWith(
+      primary: t.tint,
+      onPrimary: onTint,
+      primaryContainer: t.soft,
+      onPrimaryContainer: t.tint,
+      secondary: t.strong,
+      onSecondary: t.onStrong,
+      tertiary: t.accent,
+      onTertiary: t.ink,
+      surface: t.card,
+      onSurface: t.label,
+      onSurfaceVariant: t.secondary,
+      surfaceContainerLowest: t.card,
+      surfaceContainerLow: t.card,
+      surfaceContainer: t.grouped,
+      surfaceContainerHigh: t.grouped,
+      surfaceContainerHighest: t.grouped,
+      outline: t.separator,
+      outlineVariant: t.separator,
+      error: t.red,
+      onError: Colors.white,
+      surfaceTint: Colors.transparent,
+    );
+
+    // iOS 텍스트 스타일 기준 (Large Title 34 / Headline 17 / Body 17 / Subhead 15 / Footnote 13)
+    final textTheme = TextTheme(
+      headlineLarge: TextStyle(color: t.label, fontSize: 34, fontWeight: FontWeight.w700, letterSpacing: -0.4, height: 41 / 34),
+      headlineMedium: TextStyle(color: t.label, fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: -0.3),
+      headlineSmall: TextStyle(color: t.label, fontSize: 20, fontWeight: FontWeight.w600),
+      titleLarge: TextStyle(color: t.label, fontSize: 20, fontWeight: FontWeight.w600),
+      titleMedium: TextStyle(color: t.label, fontSize: 17, fontWeight: FontWeight.w600),
+      titleSmall: TextStyle(color: t.label, fontSize: 15, fontWeight: FontWeight.w600),
+      bodyLarge: TextStyle(color: t.label, fontSize: 17),
+      bodyMedium: TextStyle(color: t.label, fontSize: 15),
+      bodySmall: TextStyle(color: t.secondary, fontSize: 13),
+      labelLarge: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+      labelMedium: TextStyle(color: t.secondary, fontSize: 13, fontWeight: FontWeight.w500),
+      labelSmall: TextStyle(color: t.secondary, fontSize: 11, fontWeight: FontWeight.w500),
+    ).apply(fontFamilyFallback: _fontFallback);
+
+    final buttonShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppRadius.button),
+    );
+    const buttonText = TextStyle(fontSize: 17, fontWeight: FontWeight.w600);
+
+    return ThemeData(
+      useMaterial3: true,
+      brightness: brightness,
+      colorScheme: colorScheme,
+      textTheme: textTheme,
+      scaffoldBackgroundColor: t.grouped,
+      canvasColor: t.grouped,
+      dividerColor: t.separator,
+      splashFactory: NoSplash.splashFactory,
+      extensions: [t],
+      appBarTheme: AppBarTheme(
+        backgroundColor: t.grouped,
+        foregroundColor: t.label,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        titleTextStyle: textTheme.titleMedium,
+        iconTheme: IconThemeData(color: t.tint),
+        actionsIconTheme: IconThemeData(color: t.tint),
       ),
-      headlineMedium: TextStyle(
-        color: AppColors.text,
-        fontSize: 24,
-        fontWeight: FontWeight.w700,
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: t.bar,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        indicatorColor: Colors.transparent,
+        iconTheme: WidgetStateProperty.resolveWith(
+          (states) => IconThemeData(
+            size: 25,
+            color: states.contains(WidgetState.selected) ? t.tint : t.tabInactive,
+          ),
+        ),
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (states) => TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w500,
+            color: states.contains(WidgetState.selected) ? t.tint : t.tabInactive,
+          ),
+        ),
       ),
-      titleMedium: TextStyle(
-        color: AppColors.text,
-        fontSize: 16,
-        fontWeight: FontWeight.w600,
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: t.accent,
+          foregroundColor: t.ink,
+          disabledBackgroundColor: t.fill,
+          disabledForegroundColor: t.tertiary,
+          minimumSize: const Size(64, 50),
+          shape: buttonShape,
+          textStyle: buttonText,
+        ),
       ),
-      bodyMedium: TextStyle(color: AppColors.text, fontSize: 14),
-      bodySmall: TextStyle(color: AppColors.subText, fontSize: 12),
-    ),
-    dividerColor: AppColors.border,
-  );
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: t.accent,
+          foregroundColor: t.ink,
+          disabledBackgroundColor: t.fill,
+          disabledForegroundColor: t.tertiary,
+          elevation: 0,
+          minimumSize: const Size(64, 50),
+          shape: buttonShape,
+          textStyle: buttonText,
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: t.tint,
+          disabledForegroundColor: t.tertiary,
+          side: BorderSide(color: t.separator),
+          minimumSize: const Size(64, 50),
+          shape: buttonShape,
+          textStyle: buttonText,
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: t.tint,
+          disabledForegroundColor: t.tertiary,
+          textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500),
+        ),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(foregroundColor: t.label),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? t.ink : Colors.white,
+        ),
+        trackColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? t.accent : t.fill,
+        ),
+        trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+      ),
+      cardTheme: CardThemeData(
+        color: t.card,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.card),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: t.card,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.card),
+        ),
+        titleTextStyle: textTheme.headlineSmall,
+        contentTextStyle: textTheme.bodyMedium?.copyWith(color: t.secondary),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: t.card,
+        surfaceTintColor: Colors.transparent,
+        modalBarrierColor: Colors.black.withValues(alpha: 0.3),
+        dragHandleColor: t.tertiary,
+        dragHandleSize: const Size(36, 5),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.sheet)),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: t.fill,
+        hintStyle: TextStyle(color: t.tertiary),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.sm,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.button),
+          borderSide: BorderSide.none,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.button),
+          borderSide: BorderSide.none,
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.button),
+          borderSide: BorderSide(color: t.tint, width: 1.5),
+        ),
+      ),
+      dividerTheme: DividerThemeData(color: t.separator, thickness: 0.5, space: 0.5),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: const Color(0xEB111113), // rgba(17,17,19,0.92)
+        contentTextStyle: const TextStyle(color: Colors.white, fontSize: 15),
+        actionTextColor: t.accent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+        ),
+      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: t.tint,
+        linearTrackColor: t.skeleton,
+        circularTrackColor: Colors.transparent,
+      ),
+      listTileTheme: ListTileThemeData(
+        iconColor: t.tint,
+        textColor: t.label,
+        tileColor: Colors.transparent,
+      ),
+    );
+  }
 }
