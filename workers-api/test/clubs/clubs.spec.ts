@@ -5,6 +5,7 @@ import sharp from "sharp";
 import type { Client } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { issueTokens } from "../../src/features/auth/tokens";
+import { verifyMediaUrl } from "../../src/features/feed/media/media-url";
 import type { WorkerBindings } from "../../src/types";
 import { app as worker } from "../../src/index";
 import { stripWebpMetadata } from "../../src/features/media/image-pipeline";
@@ -16,7 +17,11 @@ vi.mock("../../src/database/client", async (importOriginal) => ({
 	withDatabase: (_connection: string, run: (client: Client) => Promise<unknown>) => harness.run!(run),
 }));
 
-const env = { HYPERDRIVE: { connectionString: "test" }, ADMIN_WEB_ORIGIN: "http://localhost:3000" } as WorkerBindings;
+const env = {
+	HYPERDRIVE: { connectionString: "test" },
+	ADMIN_WEB_ORIGIN: "http://localhost:3000",
+	FEED_MEDIA_SIGNING_SECRET: "test-feed-media-signing-key",
+} as WorkerBindings;
 const base = "https://example.com/api/v1";
 type User = { id: string; token: string };
 let db: PGlite;
@@ -254,6 +259,41 @@ describe("shared image pipeline", () => {
 	});
 });
 afterAll(async () => { await db?.close(); });
+
+it("lists only the requested runner's posts and signs media for the viewer", async () => {
+	const { post: one } = await call(owner, "/feed/posts", "POST", { body: "첫 러닝" }, 201);
+	const { post: two } = await call(owner, "/feed/posts", "POST", { body: "둘째 러닝" }, 201);
+	const { post: viewersPost } = await call(member, "/feed/posts", "POST", { body: "내 기록" }, 201);
+	await db.query("UPDATE runline_posts SET created_at = $1", ["2026-11-20T08:00:00.123456Z"]);
+	const [firstId, secondId] = [one.id, two.id].sort().reverse();
+	const mediaId = crypto.randomUUID();
+	await db.query(`INSERT INTO runline_post_media
+		(id, owner_id, object_key, content_type, byte_size, post_id, position, uploaded_at, attached_at)
+		VALUES ($1, $2, $3, 'image/png', 1, $4, 0, now(), now())`, [mediaId, owner.id, `feed/${mediaId}`, firstId]);
+
+	const path = `/users/${owner.id}/posts`;
+	expect((await request(null, path)).status).toBe(401);
+	const first = await call(member, `${path}?limit=1`);
+	expect(first.posts).toHaveLength(1);
+	expect(first.posts[0]).toMatchObject({ id: firstId, author: { id: owner.id } });
+	const [{ url }] = first.posts[0].media;
+	expect(await verifyMediaUrl(url, mediaId, member.id, env.FEED_MEDIA_SIGNING_SECRET)).toBe(true);
+	expect(await verifyMediaUrl(url, mediaId, owner.id, env.FEED_MEDIA_SIGNING_SECRET)).toBe(false);
+
+	const second = await call(member, `${path}?limit=1&cursor=${encodeURIComponent(first.nextCursor)}`);
+	expect(second.posts).toHaveLength(1);
+	expect(second.posts[0]).toMatchObject({ id: secondId, author: { id: owner.id } });
+	expect(second.nextCursor).toBeNull();
+	const mine = await call(member, "/me/posts");
+	expect(mine.posts.map((post: { id: string }) => post.id)).toEqual([viewersPost.id]);
+});
+
+it("distinguishes an empty post list from an invalid or missing profile", async () => {
+	expect(await call(member, `/users/${owner.id}/posts`)).toEqual({ ok: true, posts: [], nextCursor: null });
+	expect((await request(member, "/users/invalid/posts")).status).toBe(400);
+	const missing = await call(member, `/users/${crypto.randomUUID()}/posts`, "GET", undefined, 404);
+	expect(missing.error.code).toBe("USER_NOT_FOUND");
+});
 
 it("shares main profile updates with feed authors, club members and notices", async () => {
 	const { club } = await joinedClub();

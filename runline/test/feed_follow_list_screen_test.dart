@@ -174,6 +174,8 @@ void main() {
               'followingCount': 2,
             },
           });
+        case '/api/v1/users/other/posts':
+          return response({'posts': [], 'nextCursor': null});
         default:
           fail('Unexpected request: ${request.url}');
       }

@@ -72,6 +72,9 @@ void main() {
         if (request.url.path == '/api/v1/me') {
           return json({'profile': profile('me')});
         }
+        if (request.url.path == '/api/v1/users/other/posts') {
+          return json({'posts': [], 'nextCursor': null});
+        }
         if (request.url.path.endsWith('/follow')) {
           return json(saved(request.method == 'PUT'));
         }
@@ -106,6 +109,9 @@ void main() {
     final api = apiFor((request) async {
       if (request.url.path == '/api/v1/me') {
         return json({'profile': profile('me')});
+      }
+      if (request.url.path == '/api/v1/users/other/posts') {
+        return json({'posts': [], 'nextCursor': null});
       }
       if (request.method == 'PUT') return json(saved(true));
       reads++;
@@ -147,6 +153,8 @@ void main() {
             });
           case '/api/v1/users/other':
             return json({'profile': profile('other')});
+          case '/api/v1/users/other/posts':
+            return json({'posts': [], 'nextCursor': null});
           case '/api/v1/users/other/follow':
             return json(saved(true));
           default:

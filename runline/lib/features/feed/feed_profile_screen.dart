@@ -143,7 +143,7 @@ class _FeedProfileScreenState extends State<FeedProfileScreen> {
         _profile = profile;
         _loading = false;
       });
-      if (own) await _loadPosts(generation: generation);
+      await _loadPosts(generation: generation);
     } catch (error) {
       if (_current(generation)) {
         setState(() {
@@ -156,16 +156,19 @@ class _FeedProfileScreenState extends State<FeedProfileScreen> {
 
   Future<void> _loadPosts({int? generation, bool more = false}) async {
     final requestGeneration = generation ?? _generation;
-    if (_loadingPosts || !_ownProfile || (more && _cursor == null)) return;
+    final profile = _profile;
+    final cursor = _cursor;
+    if (_loadingPosts || profile == null || (more && cursor == null)) return;
     setState(() {
       _loadingPosts = true;
       _postsError = null;
     });
     try {
-      final suffix = more
-          ? '?cursor=${Uri.encodeQueryComponent(_cursor!)}'
-          : '';
-      final data = await _api.json('/me/posts$suffix');
+      final path = _ownProfile
+          ? '/me/posts'
+          : '/users/${Uri.encodeComponent(profile['id'] as String)}/posts';
+      final suffix = more ? '?cursor=${Uri.encodeQueryComponent(cursor!)}' : '';
+      final data = await _api.json('$path$suffix');
       if (!_current(requestGeneration)) return;
       setState(() {
         final ids = _posts.map((post) => post['id']).toSet();
@@ -365,75 +368,67 @@ class _FeedProfileScreenState extends State<FeedProfileScreen> {
                 child: Center(child: Text('프로필 루트 보기는 준비 중이에요.')),
               ),
             if (profile != null && _selectedTab == 0) ...[
-              if (!_ownProfile)
-                const SliverToBoxAdapter(
-                  child: Center(child: Text('이 사용자의 게시물 보기는 준비 중이에요.')),
-                )
-              else ...[
-                SliverPadding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  sliver: SliverGrid(
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 3,
-                          crossAxisSpacing: 2,
-                          mainAxisSpacing: 2,
-                        ),
-                    delegate: SliverChildBuilderDelegate((context, index) {
-                      final post = _posts[index];
-                      final media = post['media'] as List;
-                      return Material(
-                        color: const Color(0xFFF5F6FA),
-                        child: InkWell(
-                          key: ValueKey('profile-post-${post['id']}'),
-                          onTap: () => _openPost(post),
-                          child: media.isNotEmpty
-                              ? RunlineImage(
-                                  path: media.first['url'] as String,
-                                  api: _api,
-                                  thumbnail: true,
-                                )
-                              : Padding(
-                                  padding: const EdgeInsets.all(12),
-                                  child: Text(
-                                    post['body'] as String,
-                                    maxLines: 4,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                sliver: SliverGrid(
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 3,
+                    crossAxisSpacing: 2,
+                    mainAxisSpacing: 2,
+                  ),
+                  delegate: SliverChildBuilderDelegate((context, index) {
+                    final post = _posts[index];
+                    final media = post['media'] as List;
+                    return Material(
+                      color: const Color(0xFFF5F6FA),
+                      child: InkWell(
+                        key: ValueKey('profile-post-${post['id']}'),
+                        onTap: () => _openPost(post),
+                        child: media.isNotEmpty
+                            ? RunlineImage(
+                                path: media.first['url'] as String,
+                                api: _api,
+                                thumbnail: true,
+                              )
+                            : Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Text(
+                                  post['body'] as String,
+                                  maxLines: 4,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
+                              ),
+                      ),
+                    );
+                  }, childCount: _posts.length),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    children: [
+                      if (_loadingPosts) const CircularProgressIndicator(),
+                      if (_postsError != null)
+                        TextButton(
+                          onPressed: () => _loadPosts(more: _cursor != null),
+                          child: Text('$_postsError 다시 시도'),
                         ),
-                      );
-                    }, childCount: _posts.length),
+                      if (!_loadingPosts &&
+                          _postsError == null &&
+                          _posts.isEmpty)
+                        const Text('아직 작성한 게시물이 없어요.'),
+                      if (!_loadingPosts &&
+                          _postsError == null &&
+                          _cursor != null)
+                        TextButton(
+                          onPressed: () => _loadPosts(more: true),
+                          child: const Text('더 보기'),
+                        ),
+                    ],
                   ),
                 ),
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      children: [
-                        if (_loadingPosts) const CircularProgressIndicator(),
-                        if (_postsError != null)
-                          TextButton(
-                            onPressed: () =>
-                                _loadPosts(more: _posts.isNotEmpty),
-                            child: Text('$_postsError 다시 시도'),
-                          ),
-                        if (!_loadingPosts &&
-                            _postsError == null &&
-                            _posts.isEmpty)
-                          const Text('아직 작성한 게시물이 없어요.'),
-                        if (!_loadingPosts &&
-                            _postsError == null &&
-                            _cursor != null)
-                          TextButton(
-                            onPressed: () => _loadPosts(more: true),
-                            child: const Text('더 보기'),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ],
           ],
         ),

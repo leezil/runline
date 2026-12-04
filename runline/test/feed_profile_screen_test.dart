@@ -89,6 +89,11 @@ void main() {
                 followers: following ? 8 : 7,
               ),
             });
+          case '/api/v1/users/other/posts':
+            return json({
+              'posts': [post('one', '프로필에 보이는 러닝 소식')],
+              'nextCursor': null,
+            });
           case '/api/v1/users/other/follow':
             expect(request.method, following ? 'DELETE' : 'PUT');
             following = !following;
@@ -106,6 +111,7 @@ void main() {
       await tester.tap(find.text('작성자 이름'));
       await tester.pumpAndSettle();
       expect(find.text('함께 달리는 러너'), findsOneWidget);
+      expect(find.text('프로필에 보이는 러닝 소식'), findsOneWidget);
       expect(find.text('팔로워 7'), findsOneWidget);
       expect(find.text('팔로잉 3'), findsOneWidget);
       await tester.tap(find.text('팔로우'));
@@ -287,6 +293,9 @@ void main() {
           mutations++;
           return pending.future;
         }
+        if (request.url.path == '/api/v1/users/other/posts') {
+          return json({'posts': [], 'nextCursor': null});
+        }
         return json({
           'profile': profile(request.url.path.endsWith('/me') ? 'me' : 'other'),
         });
@@ -327,6 +336,9 @@ void main() {
       }
       if (request.url.path == '/api/v1/me')
         return json({'profile': profile('me')});
+      if (request.url.path == '/api/v1/users/other/posts') {
+        return json({'posts': [], 'nextCursor': null});
+      }
       return saved
           ? json({
               'error': {'message': 'offline'},
@@ -381,6 +393,9 @@ void main() {
     final api = apiFor((request) async {
       if (request.url.path == '/api/v1/me')
         return json({'profile': profile('me')});
+      if (request.url.path == '/api/v1/users/other/posts') {
+        return json({'posts': [], 'nextCursor': null});
+      }
       calls++;
       if (calls == 1)
         return json({
@@ -393,7 +408,7 @@ void main() {
     await tester.tap(find.textContaining('다시 시도'));
     await tester.pumpAndSettle();
     expect(find.text('작성자 이름'), findsOneWidget);
-    expect(find.text('이 사용자의 게시물 보기는 준비 중이에요.'), findsOneWidget);
+    expect(find.text('아직 작성한 게시물이 없어요.'), findsOneWidget);
     await tester.tap(find.byTooltip('루트'));
     await tester.pumpAndSettle();
     expect(find.text('프로필 루트 보기는 준비 중이에요.'), findsOneWidget);
@@ -410,6 +425,9 @@ void main() {
         if (request.method == 'PUT') return pending.future;
         if (request.url.path == '/api/v1/me')
           return json({'profile': profile('me')});
+        if (request.url.path == '/api/v1/users/other/posts') {
+          return json({'posts': [], 'nextCursor': null});
+        }
         return json({
           'profile': profile(
             'other',
@@ -441,62 +459,76 @@ void main() {
     },
   );
 
-  testWidgets(
-    'own photo grid uses signed authenticated media and opens its stored post',
-    (tester) async {
-      final png = base64Decode(
-        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2uw0AAAAASUVORK5CYII=',
-      );
-      var images = 0;
-      final photo = post('photo', '사진 게시물', author: 'me');
-      photo['media'] = [
-        {
-          'id': 'image',
-          'url': 'https://api.example.com/api/v1/feed/media/image?signature=signed',
-        },
-      ];
-      final api = apiFor((request) async {
-        switch (request.url.path) {
-          case '/api/v1/me':
-            return json({'profile': profile('me')});
-          case '/api/v1/me/posts':
+  for (final userId in ['me', 'other']) {
+    final postsPath = userId == 'me'
+        ? '/api/v1/me/posts'
+        : '/api/v1/users/other/posts';
+    testWidgets(
+      '$userId photo grid uses signed authenticated media and opens its stored post',
+      (tester) async {
+        final png = base64Decode(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2uw0AAAAASUVORK5CYII=',
+        );
+        var images = 0;
+        final photo = post('photo', '사진 게시물', author: userId);
+        photo['media'] = [
+          {
+            'id': 'image',
+            'url': 'https://api.example.com/api/v1/feed/media/image?signature=signed',
+          },
+        ];
+        final api = apiFor((request) async {
+          if (request.url.path == postsPath) {
             return json({
               'posts': [photo],
               'nextCursor': null,
             });
-          case '/api/v1/feed/posts/photo':
-            return json({'post': photo});
-          case '/api/v1/feed/media/image':
-            images++;
-            expect(request.url.queryParameters['signature'], 'signed');
-            return http.Response.bytes(
-              png,
-              200,
-              headers: {'content-type': 'image/png'},
-            );
-          default:
-            fail('Unexpected request: ${request.url}');
+          }
+          switch (request.url.path) {
+            case '/api/v1/me':
+              return json({'profile': profile('me')});
+            case '/api/v1/users/other':
+              return json({'profile': profile('other')});
+            case '/api/v1/feed/posts/photo':
+              return json({'post': photo});
+            case '/api/v1/feed/media/image':
+              images++;
+              expect(request.url.queryParameters['signature'], 'signed');
+              return http.Response.bytes(
+                png,
+                200,
+                headers: {'content-type': 'image/png'},
+              );
+            default:
+              fail('Unexpected request: ${request.url}');
+          }
+        });
+        await tester.pumpWidget(screen(api, userId: userId));
+        await tester.pumpAndSettle();
+        expect(images, 1);
+        await tester.tap(find.byKey(const ValueKey('profile-post-photo')));
+        await tester.pumpAndSettle();
+        expect(find.text('사진 게시물'), findsOneWidget);
+        if (userId == 'other') {
+          expect(find.byTooltip('게시글 메뉴'), findsNothing);
         }
-      });
-      await tester.pumpWidget(screen(api));
-      await tester.pumpAndSettle();
-      expect(images, 1);
-      await tester.tap(find.byKey(const ValueKey('profile-post-photo')));
-      await tester.pumpAndSettle();
-      expect(find.text('사진 게시물'), findsOneWidget);
-      expect(images, 2);
-      expect(tester.takeException(), isNull);
-    },
-  );
+        expect(images, 2);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 
   testWidgets(
-    'own posts page retry preserves cursor and previously loaded posts',
+    'another profile page retry preserves cursor and previously loaded posts',
     (tester) async {
       var pages = 0;
       final api = apiFor((request) async {
         if (request.url.path == '/api/v1/me')
           return json({'profile': profile('me')});
-        expect(request.url.path, '/api/v1/me/posts');
+        if (request.url.path == '/api/v1/users/other') {
+          return json({'profile': profile('other')});
+        }
+        expect(request.url.path, '/api/v1/users/other/posts');
         pages++;
         if (pages == 1)
           return json({
@@ -513,7 +545,7 @@ void main() {
           'nextCursor': null,
         });
       });
-      await tester.pumpWidget(screen(api));
+      await tester.pumpWidget(screen(api, userId: 'other'));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
         find.text('더 보기'),

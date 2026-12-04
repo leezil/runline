@@ -3,6 +3,7 @@ import { withDatabase } from "../../database/client";
 import { HttpError } from "../../http/http-error";
 import { parseUuid } from "../../http/parse-uuid";
 import type { AuthEnv } from "../auth/require-auth";
+import { listPosts } from "../feed/timeline/list-posts";
 import { findProfile } from "./profile-repository";
 
 const profileRoutes = new Hono<AuthEnv>();
@@ -23,6 +24,11 @@ profileRoutes.get("/users/:userId", async (c) => {
 	const userId = parseUuid(c.req.param("userId"), "userId");
 	const profile = await readProfile(c.env.HYPERDRIVE.connectionString, userId, c.get("userId"));
 	return c.json({ ok: true, profile });
+});
+
+profileRoutes.get("/users/:userId/posts", (c) => {
+	const userId = parseUuid(c.req.param("userId"), "userId");
+	return listPosts(c, "p.author_id = $1", userId);
 });
 
 export default profileRoutes;
