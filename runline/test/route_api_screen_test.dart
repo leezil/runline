@@ -31,7 +31,7 @@ class FakeRoutes implements RouteService {
 
 void main() {
   testWidgets(
-    'empty response shows server message, warnings and actual counts',
+    'empty response shows guidance without diagnostics or comparison candidates',
     (tester) async {
       final result = parseRoutes({
         ...fixtures.responseBody([
@@ -58,18 +58,10 @@ void main() {
           ),
         ),
       );
-      expect(find.text('서버 안내: 거리 조건 불일치'), findsOneWidget);
-      expect(find.text('서버 경고: 탐색 종료'), findsOneWidget);
-      expect(find.textContaining('도로 데이터 경고:'), findsOneWidget);
-      await tester.ensureVisible(find.text('요청·응답 확인'));
-      await tester.tap(find.text('요청·응답 확인'));
-      await tester.pumpAndSettle();
-      expect(find.text('POST /v1/routes · HTTP 200'), findsOneWidget);
-      expect(
-        find.text('candidates: 1 · acceptable=true: 0 · 표시 추천: 0'),
-        findsOneWidget,
-      );
-      expect(find.text('비교 1 · acceptable=false'), findsOneWidget);
+      expect(find.byKey(const Key('empty-routes')), findsOneWidget);
+      expect(find.textContaining('서버 경고'), findsNothing);
+      expect(find.text('요청·응답 확인'), findsNothing);
+      expect(find.textContaining('acceptable=false'), findsNothing);
       expect(find.byType(RunlineMapView), findsNothing);
     },
   );

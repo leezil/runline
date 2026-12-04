@@ -94,7 +94,7 @@ void main() {
           same(mockRecommendedRoutes[i - 1].coordinates),
         );
       }
-      expect(find.text('개발용 Mock Data · 실제 추천 경로가 아닙니다.'), findsOneWidget);
+      expect(find.textContaining('지도 예시:'), findsOneWidget);
       final start = find.byKey(const Key('route-running-start'));
       expect(tester.widget<FilledButton>(start).onPressed, isNull);
       await tester.ensureVisible(start);
@@ -168,10 +168,13 @@ void main() {
         await tester.ensureVisible(find.text('추천 화면 미리보기'));
         await tester.tap(find.text('추천 화면 미리보기'));
         await tester.pumpAndSettle();
+        final button = find.byKey(const Key('route-running-start'));
+        final buttonRect = tester.getRect(button);
+        expect(buttonRect.bottom, closeTo(480 - 16, 1));
         await tester.ensureVisible(find.text('추천 3 · Mock'));
         await tester.tap(find.text('추천 3 · Mock'));
         await tester.pump();
-        await tester.ensureVisible(find.text('이 코스로 달리기'));
+        expect(tester.getRect(button), buttonRect);
         expect(tester.takeException(), isNull);
       },
     );
