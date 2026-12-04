@@ -3,9 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/app_colors.dart';
 import '../../app/app_spacing.dart';
 import '../../shared/widgets/app_card.dart';
-import '../../shared/widgets/test_map_placeholder.dart';
 import 'route_detail_screen.dart';
-import '../../shared/widgets/runline_map_view.dart';
 
 class RouteScreen extends StatefulWidget {
   const RouteScreen({super.key});
@@ -51,17 +49,6 @@ class _RouteScreenState extends State<RouteScreen> {
         const SizedBox(height: AppSpacing.xs),
         Text('저장한 러닝 루트와 코스를 확인하세요.', style: textTheme.bodyMedium),
         const SizedBox(height: AppSpacing.md),
-        Container(
-          height: 300,
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            color: const Color(0xFFD9DCE2),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: const RunlineMapView(),
-        ),
-        const SizedBox(height: AppSpacing.lg),
         Row(
           children: [
             Expanded(
