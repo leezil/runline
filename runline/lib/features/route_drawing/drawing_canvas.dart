@@ -27,6 +27,10 @@ class DrawingCanvas extends StatelessWidget {
         decoration: BoxDecoration(
           color: t.canvas,
           borderRadius: BorderRadius.circular(18),
+        ),
+        // 점무늬 종이가 배경을 덮어 그리므로 테두리는 그 위에 그린다 (시안의 inset 1px 선).
+        foregroundDecoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
           border: Border.all(color: t.separator),
         ),
         child: LayoutBuilder(

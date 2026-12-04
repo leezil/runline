@@ -51,7 +51,8 @@ class StartPlaceSheet extends StatelessWidget {
       fontWeight: FontWeight.w700,
     );
     return FractionallySizedBox(
-      heightFactor: .94,
+      // 시안 08: 화면 맨 위에서 54pt 아래부터 시작 (852 기준 798pt). 상태바를 포함한 전체 높이 기준.
+      heightFactor: 798 / 852,
       child: Column(
         children: [
           const SizedBox(height: 6),

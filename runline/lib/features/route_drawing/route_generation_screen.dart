@@ -440,7 +440,8 @@ class _RouteGenerationScreenState extends State<RouteGenerationScreen> {
   Future<void> _openPlaceSheet() => showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    useSafeArea: true,
+    // 시트 높이를 상태바를 포함한 화면 높이 기준으로 잡는다 (시안 08 위치)
+    useSafeArea: false,
     backgroundColor: context.tokens.grouped,
     builder: (sheetContext) => ListenableBuilder(
       listenable: _sheetRefresh,

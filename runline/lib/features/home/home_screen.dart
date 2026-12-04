@@ -33,8 +33,9 @@ class _HomeScreenState extends State<HomeScreen> {
   static const _weeklyGoalKm = 20;
 
   /// START 영역(위 여백 32 + START 176 + 아래 여백 24 + 남는 공간)의 최대 높이.
-  /// 393×852에서는 남는 공간이 이보다 작아 시안 위치 그대로이고, 더 긴 창에서만 상한이 걸린다.
-  static const _maxStartAreaHeight = 340.0;
+  /// 393×852에서는 최근 루트 카드가 없고 목표 카드가 작아도 남는 공간이 이보다 작아
+  /// 하단 버튼이 탭바 위 16pt(시안 pb 99 - 탭바 83)에 붙는다. 더 긴 창에서만 상한이 걸린다.
+  static const _maxStartAreaHeight = 420.0;
   late Future<double> _weeklyDistance;
   late Future<bool> _hasAnyRecord;
   late Future<RunningRecord?> _recentRouteRecord;
@@ -751,13 +752,14 @@ class _StartButton extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         shape: BoxShape.circle,
+        // Flutter는 목록 뒤쪽 그림자를 위에 그린다. 시안 CSS처럼 핑크 링이 보라 그림자 위에 오도록 링을 마지막에 둔다.
         boxShadow: [
-          BoxShadow(color: t.accent.withValues(alpha: 0.16), spreadRadius: 12),
           BoxShadow(
             color: t.tint.withValues(alpha: 0.25),
             blurRadius: 32,
             offset: const Offset(0, 16),
           ),
+          BoxShadow(color: t.accent.withValues(alpha: 0.16), spreadRadius: 12),
         ],
       ),
       child: ElevatedButton(

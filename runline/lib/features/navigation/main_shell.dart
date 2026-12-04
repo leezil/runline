@@ -210,7 +210,8 @@ class _MainShellState extends State<MainShell> {
               maxWidth: AppLayout.maxContentWidth,
             ),
             child: NavigationBar(
-              height: 56,
+              // 시안 탭바 83pt = 49 + 홈 인디케이터 34. 탭 항목은 49 높이 전체가 터치 영역이다.
+              height: 49,
               backgroundColor: Colors.transparent,
               selectedIndex: _currentIndex,
               onDestinationSelected: _selectTab,
