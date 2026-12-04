@@ -1,61 +1,99 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
-import '../../app/app_colors.dart';
+import '../../app/app_spacing.dart';
+import '../../app/runline_tokens.dart';
 import 'drawing_controller.dart';
 
 class DrawingCanvas extends StatelessWidget {
   const DrawingCanvas({super.key, required this.controller});
 
-  static const paperColor = Color(0xFFF0F4FE);
+  /// 캔버스 종이색 (라이트). 시안 --canvas
+  static const paperColor = RunlinePalette.lightCanvas;
+
+  /// 그린 선의 바깥(tint)·안쪽(accent) 색. 시안: tint 9px 위에 accent 5px.
+  static const outlineColor = RunlinePalette.lightTint;
+  static const strokeColor = RunlinePalette.accent;
 
   final DrawingController controller;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    label: '루트 그리기 캔버스',
-    child: Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: paperColor,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.primary, width: 2),
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final viewport = constraints.biggest;
-          controller.updateViewport(viewport);
-          return RawGestureDetector(
-            key: const Key('drawing-canvas-input'),
-            behavior: HitTestBehavior.opaque,
-            gestures: {
-              _DrawingGestureRecognizer:
-                  GestureRecognizerFactoryWithHandlers<
-                    _DrawingGestureRecognizer
-                  >(_DrawingGestureRecognizer.new, (recognizer) {
-                    recognizer.dragStartBehavior = DragStartBehavior.down;
-                    recognizer.onDown = (details) =>
-                        controller.beginStroke(details.localPosition, viewport);
-                    recognizer.onUpdate = (details) =>
-                        controller.addPoint(details.localPosition, viewport);
-                    recognizer.onEnd = (_) => controller.endStroke();
-                    recognizer.onCancel = controller.endStroke;
-                  }),
-            },
-            child: RepaintBoundary(
-              child: CustomPaint(
-                foregroundPainter: _DrawingPainter(controller),
-                child: const ColoredBox(
-                  color: paperColor,
-                  child: SizedBox.expand(),
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Semantics(
+      label: '루트 그리기 캔버스',
+      child: Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: t.canvas,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: t.separator),
+        ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final viewport = constraints.biggest;
+            controller.updateViewport(viewport);
+            return RawGestureDetector(
+              key: const Key('drawing-canvas-input'),
+              behavior: HitTestBehavior.opaque,
+              gestures: {
+                _DrawingGestureRecognizer:
+                    GestureRecognizerFactoryWithHandlers<
+                      _DrawingGestureRecognizer
+                    >(_DrawingGestureRecognizer.new, (recognizer) {
+                      recognizer.dragStartBehavior = DragStartBehavior.down;
+                      recognizer.onDown = (details) => controller.beginStroke(
+                        details.localPosition,
+                        viewport,
+                      );
+                      recognizer.onUpdate = (details) =>
+                          controller.addPoint(details.localPosition, viewport);
+                      recognizer.onEnd = (_) => controller.endStroke();
+                      recognizer.onCancel = controller.endStroke;
+                    }),
+              },
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  foregroundPainter: _DrawingPainter(
+                    controller,
+                    outline: t.tint,
+                    stroke: t.accent,
+                    fill: t.accent.withValues(alpha: .12),
+                  ),
+                  painter: _DotsPainter(paper: t.canvas, dot: t.dots),
+                  child: const SizedBox.expand(),
                 ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
-    ),
-  );
+    );
+  }
+}
+
+/// 시안의 점무늬 종이 (20px 간격, 반지름 1.3).
+class _DotsPainter extends CustomPainter {
+  const _DotsPainter({required this.paper, required this.dot});
+
+  final Color paper;
+  final Color dot;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawColor(paper, BlendMode.src);
+    final paint = Paint()..color = dot;
+    const gap = AppSpacing.md + 4;
+    for (var y = 2.0; y < size.height; y += gap) {
+      for (var x = 2.0; x < size.width; x += gap) {
+        canvas.drawCircle(Offset(x, y), 1.3, paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DotsPainter oldDelegate) =>
+      oldDelegate.paper != paper || oldDelegate.dot != dot;
 }
 
 class _DrawingGestureRecognizer extends PanGestureRecognizer {
@@ -68,12 +106,21 @@ class _DrawingGestureRecognizer extends PanGestureRecognizer {
 }
 
 class _DrawingPainter extends CustomPainter {
-  _DrawingPainter(this.controller)
-    : _coordinateSize = controller.canvasSize,
-      super(repaint: controller);
+  _DrawingPainter(
+    this.controller, {
+    required this.outline,
+    required this.stroke,
+    required this.fill,
+  }) : _coordinateSize = controller.canvasSize,
+       super(repaint: controller);
 
   final DrawingController controller;
   final Size _coordinateSize;
+  final Color outline;
+  final Color stroke;
+
+  /// 추천 모양(닫힌 도형) 안쪽을 연하게 채움.
+  final Color fill;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -84,25 +131,36 @@ class _DrawingPainter extends CustomPainter {
       size.width / controller.canvasSize.width,
       size.height / controller.canvasSize.height,
     );
-    final paint = Paint()
-      ..color = AppColors.primary
-      ..strokeWidth = 4.5
+    Paint line(Color color, double width) => Paint()
+      ..color = color
+      ..strokeWidth = width
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
       ..style = PaintingStyle.stroke;
-    for (final stroke in controller.strokes) {
-      if (stroke.length == 1) {
+    final outer = line(outline, 9);
+    final inner = line(stroke, 5);
+    for (final points in controller.strokes) {
+      if (points.length == 1) {
         canvas.drawCircle(
-          stroke.first,
-          paint.strokeWidth / 2,
-          Paint()..color = AppColors.primary,
+          points.first,
+          outer.strokeWidth / 2,
+          Paint()..color = outline,
+        );
+        canvas.drawCircle(
+          points.first,
+          inner.strokeWidth / 2,
+          Paint()..color = stroke,
         );
       } else {
-        final path = Path()..moveTo(stroke.first.dx, stroke.first.dy);
-        for (final point in stroke.skip(1)) {
+        final path = Path()..moveTo(points.first.dx, points.first.dy);
+        for (final point in points.skip(1)) {
           path.lineTo(point.dx, point.dy);
         }
-        canvas.drawPath(path, paint);
+        if (controller.selectedPreset != null) {
+          canvas.drawPath(path, Paint()..color = fill);
+        }
+        canvas.drawPath(path, outer);
+        canvas.drawPath(path, inner);
       }
     }
     canvas.restore();

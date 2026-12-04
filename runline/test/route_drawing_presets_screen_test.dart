@@ -3,11 +3,18 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:runline/app/app_colors.dart';
+import 'package:runline/app/runline_tokens.dart';
 import 'package:runline/features/route_drawing/drawing_canvas.dart';
 import 'package:runline/features/route_drawing/drawing_presets.dart';
 import 'package:runline/features/route_drawing/route_drawing_screen.dart';
 import 'package:runline/features/route_drawing/route_generation_screen.dart';
+import 'package:runline/shared/widgets/app_wheel_picker.dart';
+
+Color? presetBackground(WidgetTester tester, String name) => tester
+    .widget<TextButton>(find.byKey(ValueKey('preset-$name')))
+    .style!
+    .backgroundColor!
+    .resolve({});
 
 Future<Color> canvasPixel(WidgetTester tester, Offset point) async {
   final boundary = tester.renderObject<RenderRepaintBoundary>(
@@ -48,8 +55,10 @@ void main() {
           .widget<DrawingCanvas>(find.byType(DrawingCanvas))
           .controller;
       tester
-          .widget<Slider>(find.byKey(const Key('target-distance-slider')))
-          .onChanged!(5);
+          .widget<AppWheelPicker<double>>(
+            find.byKey(const Key('target-distance-wheel')),
+          )
+          .onChanged(5);
       await tester.pump();
       for (final preset in DrawingPreset.values) {
         final button = find.byKey(ValueKey('preset-${preset.name}'));
@@ -58,12 +67,11 @@ void main() {
         await tester.pumpAndSettle();
         expect(controller.selectedPreset, preset);
         for (final other in DrawingPreset.values) {
-          final icon = tester.widget<OutlinedButton>(
-            find.byKey(ValueKey('preset-${other.name}')),
-          );
           expect(
-            icon.style!.side!.resolve({})!.color,
-            other == preset ? AppColors.primary : AppColors.border,
+            presetBackground(tester, other.name),
+            other == preset
+                ? RunlineTokens.light.strong
+                : RunlineTokens.light.grouped,
           );
         }
         final drawing = controller.snapshot()!;
@@ -71,9 +79,9 @@ void main() {
         expect(drawing.points, preset.pointsFor(drawing.canvasSize));
         expect(
           await canvasPixel(tester, drawing.points.first),
-          AppColors.primary,
+          DrawingCanvas.strokeColor,
         );
-        expect(find.text('5.0 km'), findsOneWidget);
+        expect(find.text('5 km'), findsOneWidget);
         final generation = tester.widget<RouteGenerationScreen>(
           find.byType(RouteGenerationScreen),
         );
@@ -85,30 +93,23 @@ void main() {
         expect(controller.selectedPreset, preset);
       }
       final lastPoint = controller.snapshot()!.points.first;
-      await tester.ensureVisible(find.text('초기화'));
-      await tester.tap(find.text('초기화'));
+      await tester.ensureVisible(find.byTooltip('모두 지우기'));
+      await tester.tap(find.byTooltip('모두 지우기'));
       await tester.pumpAndSettle();
       expect(controller.selectedPreset, isNull);
       expect(controller.snapshot(), isNull);
       expect(await canvasPixel(tester, lastPoint), DrawingCanvas.paperColor);
       for (final preset in DrawingPreset.values) {
         expect(
-          tester
-              .widget<OutlinedButton>(
-                find.byKey(ValueKey('preset-${preset.name}')),
-              )
-              .style!
-              .side!
-              .resolve({})!
-              .color,
-          AppColors.border,
+          presetBackground(tester, preset.name),
+          RunlineTokens.light.grouped,
         );
       }
-      expect(find.text('5.0 km'), findsOneWidget);
+      expect(find.text('5 km'), findsOneWidget);
       expect(
         tester
             .widget<FilledButton>(
-              find.widgetWithText(FilledButton, '5.0 km 코스 찾기 →'),
+              find.widgetWithText(FilledButton, '이 모양으로 루트 찾기'),
             )
             .onPressed,
         isNull,
@@ -146,15 +147,7 @@ void main() {
       await gesture.up();
       await tester.pumpAndSettle();
       expect(controller.selectedPreset, isNull);
-      expect(
-        tester
-            .widget<OutlinedButton>(presetButton)
-            .style!
-            .side!
-            .resolve({})!
-            .color,
-        AppColors.border,
-      );
+      expect(presetBackground(tester, 'heart'), RunlineTokens.light.grouped);
       expect(controller.snapshot()!.strokes, hasLength(1));
       expect(controller.snapshot()!.points, [
         const Offset(30, 30),
@@ -162,7 +155,7 @@ void main() {
       ]);
       expect(
         await canvasPixel(tester, const Offset(100, 80)),
-        AppColors.primary,
+        DrawingCanvas.strokeColor,
       );
       expect(tester.takeException(), isNull);
     });
@@ -194,7 +187,7 @@ void main() {
       );
       expect(
         await canvasPixel(tester, resized.points.first),
-        AppColors.primary,
+        DrawingCanvas.strokeColor,
       );
       expect(tester.takeException(), isNull);
     },

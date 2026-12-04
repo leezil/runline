@@ -7,6 +7,7 @@ import 'package:runline/features/route_drawing/route_generation_screen.dart';
 import 'package:runline/features/route_recommendation/recommended_route.dart';
 import 'package:runline/features/route_recommendation/route_recommendation_screen.dart';
 import 'package:runline/features/running/running_screen.dart';
+import 'package:runline/shared/widgets/runline_icon.dart';
 import 'package:runline/shared/widgets/runline_map_view.dart';
 
 void main() {
@@ -65,7 +66,7 @@ void main() {
         MaterialApp(home: RouteRecommendationScreen(input: input)),
       );
       for (var i = 1; i <= 3; i++) {
-        expect(find.text('추천 $i · Mock'), findsOneWidget);
+        expect(find.text('추천 $i'), findsOneWidget);
       }
       Material card(int index) =>
           tester.widget<Material>(find.byKey(ValueKey('mock-route-$index')));
@@ -84,9 +85,17 @@ void main() {
         await tester.pumpAndSettle();
         expect(border(i), AppColors.primary);
         for (var other = 1; other <= 3; other++) {
-          if (other != i) expect(border(other), AppColors.border);
+          if (other != i) expect(border(other), Colors.transparent);
         }
-        expect(find.text('선택됨'), findsOneWidget);
+        for (var card = 1; card <= 3; card++) {
+          expect(
+            find.descendant(
+              of: find.byKey(ValueKey('mock-route-$card')),
+              matching: find.byType(RunlineIcon),
+            ),
+            card == i ? findsOneWidget : findsNothing,
+          );
+        }
         expect(
           tester
               .widget<RunlineMapView>(find.byType(RunlineMapView))
@@ -137,7 +146,7 @@ void main() {
       expect(screen.input.drawing, same(drawing));
       expect(screen.input.minDistanceKm, 5);
       expect(screen.input.maxDistanceKm, 10);
-      await tester.pageBack();
+      await tester.tap(find.text('다시 그리기'));
       await tester.pumpAndSettle();
       expect(
         tester.widget<DrawingPreview>(find.byType(DrawingPreview)).drawing,
@@ -171,12 +180,51 @@ void main() {
         final button = find.byKey(const Key('route-running-start'));
         final buttonRect = tester.getRect(button);
         expect(buttonRect.bottom, closeTo(480 - 16, 1));
-        await tester.ensureVisible(find.text('추천 3 · Mock'));
-        await tester.tap(find.text('추천 3 · Mock'));
+        await tester.ensureVisible(find.text('추천 3'));
+        await tester.tap(find.text('추천 3'));
         await tester.pump();
         expect(tester.getRect(button), buttonRect);
         expect(tester.takeException(), isNull);
       },
     );
   }
+
+  testWidgets(
+    'step 2 subtitle shows step 1 radius and target; wide window keeps max width',
+    (tester) async {
+      tester.view.physicalSize = const Size(1400, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final route = RecommendedRoute(
+        id: 'api-1',
+        name: '추천 1',
+        distanceKm: 6.1,
+        estimatedDuration: const Duration(minutes: 40),
+        coordinates: const [LatLng(37.4, 127.1), LatLng(37.41, 127.11)],
+        source: RouteDataSource.api,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RouteRecommendationScreen(
+            input: input,
+            routes: [route],
+            searchRadiusLabel: '1.5 km',
+            targetDistanceKm: 6.5,
+          ),
+        ),
+      );
+      expect(
+        find.text('출발지 반경 1.5 km 안에서 6.5 km에 가까운 길 1개를 찾았어요'),
+        findsOneWidget,
+      );
+      final button = tester.getRect(
+        find.byKey(const Key('route-running-start')),
+      );
+      expect(button.width, 600);
+      expect(button.center.dx, 700);
+      expect(tester.getRect(find.text('다시 그리기')).left, greaterThan(400));
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

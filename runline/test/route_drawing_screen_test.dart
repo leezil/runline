@@ -9,10 +9,30 @@ import 'package:runline/app/kakao_map_bootstrap.dart';
 import 'package:runline/features/route_drawing/route_drawing_screen.dart';
 import 'package:runline/features/route_drawing/drawing_canvas.dart';
 import 'package:runline/features/route_drawing/route_generation_screen.dart';
-import 'package:runline/app/app_colors.dart';
+import 'package:runline/app/runline_tokens.dart';
 import 'package:runline/features/running/running_screen.dart';
 import 'package:runline/main.dart';
+import 'package:runline/shared/widgets/app_wheel_picker.dart';
 import 'package:runline/shared/widgets/runline_map_view.dart';
+
+IconButton clearButton(WidgetTester tester) => tester.widget<IconButton>(
+  find.ancestor(
+    of: find.byTooltip('모두 지우기'),
+    matching: find.byType(IconButton),
+  ),
+);
+
+AppWheelPicker<double> distanceWheel(WidgetTester tester) => tester
+    .widget<AppWheelPicker<double>>(
+      find.byKey(const Key('target-distance-wheel')),
+    );
+
+Finder pageScroll() => find
+    .descendant(
+      of: find.byType(SingleChildScrollView),
+      matching: find.byType(Scrollable),
+    )
+    .first;
 
 void main() {
   for (final abi in ['android_x64', 'android_arm64']) {
@@ -49,23 +69,22 @@ void main() {
       expect(find.text('직접 그리거나 모양을 골라요'), findsNothing);
       expect(find.text('경로를 생성할 때 현재 위치를 확인해요.'), findsNothing);
       expect(find.text('달릴 거리'), findsOneWidget);
-      expect(find.text('6.0 km'), findsOneWidget);
-      expect(find.text('초기화'), findsOneWidget);
+      expect(find.text('6 km'), findsOneWidget);
+      expect(find.byTooltip('모두 지우기'), findsOneWidget);
       expect(find.text('경로 조절'), findsNothing);
       expect(find.text('코스 검색 범위'), findsOneWidget);
-      expect(find.text('현재 위치에서 검색 범위 안의 코스를 찾아요.'), findsOneWidget);
+      expect(find.text('출발 위치'), findsOneWidget);
       expect(
-        tester
-            .widget<TextButton>(find.widgetWithText(TextButton, '초기화'))
-            .onPressed,
-        isNull,
+        find.text('현재 위치 · 루트를 찾을 때 GPS로 확인해요', findRichText: true),
+        findsOneWidget,
       );
+      expect(clearButton(tester).onPressed, isNull);
       expect(
         tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
         isNull,
       );
 
-      await tester.pageBack();
+      await tester.tap(find.text('홈'));
       await tester.pumpAndSettle();
       expect(find.byType(RouteDrawingScreen), findsNothing);
       expect(find.byKey(const Key('home-start-button')), findsOneWidget);
@@ -93,26 +112,38 @@ void main() {
     'route distance and start radius are independent controls on one scroll page',
     (tester) async {
       await tester.pumpWidget(const MaterialApp(home: RouteDrawingScreen()));
-      final distance = find.byKey(const Key('target-distance-slider'));
-      final radius = find.byType(Slider).last;
-      expect(tester.widget<Slider>(distance).value, 6);
-      tester.widget<Slider>(distance).onChanged!(7);
+      Color? rangeBackground(String name) => tester
+          .widget<TextButton>(find.byKey(ValueKey('search-range-$name')))
+          .style!
+          .backgroundColor!
+          .resolve({});
+      expect(distanceWheel(tester).value, 6);
+      distanceWheel(tester).onChanged(7);
       await tester.pump();
+      expect(rangeBackground('standard'), RunlineTokens.light.strong);
+      final radius = find.byKey(const ValueKey('search-range-wide'));
       await tester.ensureVisible(radius);
-      tester.widget<Slider>(radius).onChanged!(2);
+      await tester.tap(radius);
       await tester.pump();
       expect(find.text('선택한 위치에서 1.5 km 이내에 있는 출발점을 찾아요.'), findsNothing);
-      expect(tester.widget<Slider>(radius).label, '1.5 km');
-      expect(find.text('7.0 km 코스 찾기 →'), findsOneWidget);
-      expect(tester.widget<Slider>(distance).value, 7);
-      expect(find.byType(Scrollable), findsOneWidget);
+      expect(rangeBackground('wide'), RunlineTokens.light.strong);
+      expect(rangeBackground('standard'), RunlineTokens.light.card);
+      expect(find.text('이 모양으로 루트 찾기'), findsOneWidget);
+      expect(distanceWheel(tester).value, 7);
+      expect(
+        tester
+            .widget<RouteGenerationScreen>(find.byType(RouteGenerationScreen))
+            .targetDistanceKm,
+        7,
+      );
+      expect(find.byType(SingleChildScrollView), findsOneWidget);
       expect(
         tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
         isNull,
       );
       for (final name in ['star', 'heart', 'crescent']) {
         final button = find.byKey(ValueKey('preset-$name'));
-        expect(tester.widget<OutlinedButton>(button).onPressed, isNotNull);
+        expect(tester.widget<TextButton>(button).onPressed, isNotNull);
       }
       expect(tester.takeException(), isNull);
     },
@@ -127,7 +158,7 @@ void main() {
 
     final canvas = find.byType(DrawingCanvas);
     final controller = tester.widget<DrawingCanvas>(canvas).controller;
-    final scroll = tester.state<ScrollableState>(find.byType(Scrollable));
+    final scroll = tester.state<ScrollableState>(pageScroll());
     expect(scroll.position.maxScrollExtent, greaterThan(0));
 
     final center = tester.getCenter(canvas);
@@ -140,7 +171,8 @@ void main() {
     expect(strokes.first.last.dy - strokes.first.first.dy, -80);
     expect(strokes.last.last.dy - strokes.last.first.dy, 80);
 
-    final outside = tester.getBottomLeft(canvas) + const Offset(0, 8);
+    // 캔버스 밖(위쪽 제목 영역)을 드래그하면 페이지가 스크롤된다. 아래쪽은 고정 버튼 영역.
+    final outside = tester.getTopLeft(canvas) + const Offset(8, -8);
     await tester.dragFrom(outside, const Offset(0, -100));
     await tester.pumpAndSettle();
     expect(scroll.position.pixels, greaterThan(0));
@@ -198,14 +230,9 @@ void main() {
       await gesture.moveTo(origin + const Offset(150, 100));
       await tester.pump();
       // Assert actual painted pixels while the pointer is still held down.
-      expect(await pixelAt(100, 100), AppColors.primary);
+      expect(await pixelAt(100, 100), DrawingCanvas.strokeColor);
       expect(controller.snapshot()!.points.length, greaterThan(1));
-      expect(
-        tester
-            .widget<TextButton>(find.widgetWithText(TextButton, '초기화'))
-            .onPressed,
-        isNotNull,
-      );
+      expect(clearButton(tester).onPressed, isNotNull);
       await gesture.up();
       await tester.pump();
       final secondStroke = await tester.startGesture(
@@ -227,9 +254,7 @@ void main() {
       await tester.pump();
       expect(controller.snapshot()!.points.length, count);
 
-      tester
-          .widget<Slider>(find.byKey(const Key('target-distance-slider')))
-          .onChanged!(7);
+      distanceWheel(tester).onChanged(7);
       await tester.pump();
       await tester.ensureVisible(find.text('출발 위치'));
       await tester.pumpAndSettle();
@@ -240,7 +265,8 @@ void main() {
       expect(shown.canvasSize, original.canvasSize);
       expect(shown.strokes, original.strokes);
       expect(shown.points, original.points);
-      expect(find.text('7.0 km 코스 찾기 →'), findsOneWidget);
+      expect(find.text('이 모양으로 루트 찾기'), findsOneWidget);
+      expect(find.text('경로를 찾으려면 한 획으로 그려주세요.'), findsOneWidget);
       expect(find.text('출발 위치'), findsOneWidget);
       expect(find.text('경로 조절'), findsNothing);
       expect(
@@ -249,19 +275,14 @@ void main() {
       );
       await tester.ensureVisible(canvasFinder);
       await tester.pumpAndSettle();
-      expect(await pixelAt(100, 100), AppColors.primary);
-      expect(await pixelAt(220, 180), AppColors.primary);
-      await tester.ensureVisible(find.text('초기화'));
-      await tester.tap(find.text('초기화'));
+      expect(await pixelAt(100, 100), DrawingCanvas.strokeColor);
+      expect(await pixelAt(220, 180), DrawingCanvas.strokeColor);
+      await tester.ensureVisible(find.byTooltip('모두 지우기'));
+      await tester.tap(find.byTooltip('모두 지우기'));
       await tester.pump();
       expect(controller.snapshot(), isNull);
       expect(await pixelAt(100, 100), DrawingCanvas.paperColor);
-      expect(
-        tester
-            .widget<TextButton>(find.widgetWithText(TextButton, '초기화'))
-            .onPressed,
-        isNull,
-      );
+      expect(clearButton(tester).onPressed, isNull);
       expect(
         tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
         isNull,

@@ -116,8 +116,8 @@ void main() {
         find.textContaining('© OpenStreetMap contributors'),
         findsOneWidget,
       );
-      expect(find.textContaining('실제 코스 거리 5125.0 m'), findsOneWidget);
-      expect(find.textContaining('접근 거리 124.5 m'), findsOneWidget);
+      expect(find.text('5.1km'), findsOneWidget);
+      expect(find.text('출발점까지 125 m'), findsOneWidget);
       expect(find.textContaining('Mock'), findsNothing);
       expect(
         tester
@@ -134,7 +134,7 @@ void main() {
             .routeCoordinates,
         same(routes.last.coordinates),
       );
-      expect(find.text('선택 경로: 추천 2 · OSM'), findsOneWidget);
+      expect(find.text('추천 2 · 6.2km'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -237,8 +237,8 @@ void main() {
         parseRoutes(fixtures.responseBody([fixtures.candidate()])),
       );
       await tester.pumpAndSettle();
-      expect(find.text('추천 1 · OSM'), findsOneWidget);
-      await tester.pageBack();
+      expect(find.text('추천 1'), findsOneWidget);
+      await tester.tap(find.text('다시 그리기'));
       await tester.pumpAndSettle();
       expect(tester.widget<FilledButton>(generate).onPressed, isNotNull);
     },

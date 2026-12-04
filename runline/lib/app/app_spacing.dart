@@ -8,6 +8,12 @@ abstract final class AppSpacing {
   static const xxl = 48.0;
 }
 
+/// 넓은 화면 레이아웃.
+abstract final class AppLayout {
+  /// 본문과 탭바의 최대 폭. 넓은 창에서는 이 폭으로 가운데 정렬한다.
+  static const maxContentWidth = 600.0;
+}
+
 /// 모서리 둥글기 (기준 시안: docs/design/RunlinePrototype.jsx).
 abstract final class AppRadius {
   /// 세그먼트 선택 칸.

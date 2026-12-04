@@ -5,8 +5,12 @@ import 'package:flutter/material.dart';
 
 import '../../app/app_colors.dart';
 import '../../app/app_spacing.dart';
+import '../../app/runline_tokens.dart';
+import '../../shared/widgets/runline_icon.dart';
 import 'drawing_controller.dart';
+import 'route_flow_header.dart';
 import 'route_place_search.dart';
+import 'start_place_sheet.dart';
 import '../route_generation/route_api.dart';
 import '../route_recommendation/recommended_route.dart';
 import '../route_recommendation/route_recommendation_screen.dart';
@@ -22,6 +26,7 @@ class RouteGenerationScreen extends StatefulWidget {
     this.location,
     this.placeSearch,
     this.drawingControls,
+    this.distanceControl,
     this.targetDistanceKm,
     this.onDrawingReady,
     this.config = const RouteApiConfig(),
@@ -29,6 +34,9 @@ class RouteGenerationScreen extends StatefulWidget {
 
   final DrawingData drawing;
   final Widget? drawingControls;
+
+  /// 루트 그리기(시안 07)에서 '달릴 거리' 자리에 들어갈 컨트롤.
+  final Widget? distanceControl;
   final double? targetDistanceKm;
   final ValueChanged<DrawingData>? onDrawingReady;
   final double minDistanceKm;
@@ -93,8 +101,18 @@ class _RouteGenerationScreenState extends State<RouteGenerationScreen> {
     }
   }
 
+  /// 출발 위치 시트(시안 08)가 이 화면의 검색 상태를 그대로 보여주도록 상태 변경을 알림.
+  final _sheetRefresh = ValueNotifier<int>(0);
+
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    _sheetRefresh.value++;
+  }
+
   @override
   void dispose() {
+    _sheetRefresh.dispose();
     _target.dispose();
     _longitude.dispose();
     _latitude.dispose();
@@ -241,6 +259,8 @@ class _RouteGenerationScreenState extends State<RouteGenerationScreen> {
             input: input,
             routes: routes,
             result: routes,
+            searchRadiusLabel: range.approachLabel,
+            targetDistanceKm: target,
           ),
         ),
       );
@@ -261,7 +281,228 @@ class _RouteGenerationScreenState extends State<RouteGenerationScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => widget.drawingControls != null
+      ? _buildDrawRoute(context)
+      : _buildLegacy(context);
+
+  /// 홈 → 루트 그리기 1단계 (시안 06·07). 상태와 요청 함수는 기존 그대로 사용한다.
+  Widget _buildDrawRoute(BuildContext context) {
+    final t = context.tokens;
+    final enabled = !_busy && !_locating;
+    final previewOnly = widget.service == null && !widget.config.hasToken;
+    final strokes = widget.drawing.strokes.length;
+    final canRequest =
+        enabled &&
+        !_searching &&
+        _minTarget <= _maxTarget &&
+        strokes == 1 &&
+        !previewOnly;
+    final hintStyle = TextStyle(color: t.secondary, fontSize: 13);
+    return Scaffold(
+      backgroundColor: t.bg,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            const RouteFlowHeader(
+              backLabel: '홈',
+              title: '루트 그리기',
+              step: '1 / 2',
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.md,
+                  AppSpacing.md,
+                  AppSpacing.lg,
+                ),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: AppLayout.maxContentWidth,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          '달리고 싶은 모양을\n그려보세요',
+                          style: TextStyle(
+                            color: t.label,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w700,
+                            height: 28 / 22,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        widget.drawingControls!,
+                        const SizedBox(height: 20),
+                        _DistanceRangeCard(
+                          distance: widget.distanceControl,
+                          range: _range,
+                          onRange: enabled
+                              ? (range) => setState(() => _range = range)
+                              : null,
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        _StartPlaceCard(
+                          current: !_otherPlace,
+                          place: _place,
+                          manualCoordinates:
+                              _otherPlace &&
+                              !_canSearch &&
+                              _longitude.text.isNotEmpty &&
+                              _latitude.text.isNotEmpty,
+                          onTap: enabled ? _openPlaceSheet : null,
+                        ),
+                        if (strokes > 1) ...[
+                          const SizedBox(height: AppSpacing.sm),
+                          Text('경로를 찾으려면 한 획으로 그려주세요.', style: hintStyle),
+                        ],
+                        if (previewOnly) ...[
+                          const SizedBox(height: AppSpacing.sm),
+                          Text(
+                            'API_TOKEN 설정이 필요합니다. config/app.local.json에 공유 개발 토큰을 설정하고 다시 실행해주세요.',
+                            style: hintStyle,
+                          ),
+                        ],
+                        if (_message != null) ...[
+                          const SizedBox(height: AppSpacing.sm),
+                          Text(
+                            _message!,
+                            key: const Key('api-message'),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: t.red, fontSize: 13),
+                          ),
+                        ],
+                        if (previewOnly &&
+                            widget.drawing.strokes.isNotEmpty) ...[
+                          const SizedBox(height: AppSpacing.sm),
+                          OutlinedButton(
+                            onPressed: enabled
+                                ? () => Navigator.of(context).push<void>(
+                                    MaterialPageRoute(
+                                      builder: (_) => RouteRecommendationScreen(
+                                        input: _input,
+                                      ),
+                                    ),
+                                  )
+                                : null,
+                            child: const Text('추천 화면 미리보기'),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            RouteBottomBar(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: double.infinity,
+                    height: 50,
+                    child: FilledButton(
+                      onPressed: canRequest ? _request : null,
+                      style: FilledButton.styleFrom(
+                        disabledBackgroundColor: _busy || _locating
+                            ? t.accent
+                            : t.skeleton,
+                        disabledForegroundColor: _busy || _locating
+                            ? t.ink
+                            : t.secondary,
+                      ),
+                      child: Text(
+                        _locating
+                            ? '현재 위치를 확인하고 있어요.'
+                            : _busy
+                            ? '지도에서 길을 찾는 중…'
+                            : '이 모양으로 루트 찾기',
+                      ),
+                    ),
+                  ),
+                  if (strokes == 0) ...[
+                    const SizedBox(height: 6),
+                    Text('모양을 그리거나 추천 모양을 골라주세요', style: hintStyle),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 출발 위치 시트 (시안 08). 검색·선택은 기존 함수를 그대로 호출한다.
+  Future<void> _openPlaceSheet() => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: context.tokens.grouped,
+    builder: (sheetContext) => ListenableBuilder(
+      listenable: _sheetRefresh,
+      builder: (context, _) {
+        final enabled = !_busy && !_locating;
+        return StartPlaceSheet(
+          query: _query,
+          searching: _searching,
+          places: _places,
+          searchMessage: _searchMessage,
+          canSearch: _canSearch,
+          current: !_otherPlace,
+          selected: _place,
+          enabled: enabled,
+          onCurrent: () {
+            _selectPlaceMode(false);
+            Navigator.of(sheetContext).pop();
+          },
+          onSearch: () {
+            _selectPlaceMode(true);
+            _searchPlaces();
+          },
+          onPick: (place) {
+            _setPlace(place);
+            Navigator.of(sheetContext).pop();
+          },
+          manualEntry: _canSearch
+              ? null
+              : _otherPlace
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _coordinateField(
+                      'test-longitude',
+                      '기준 경도',
+                      _longitude,
+                      enabled,
+                    ),
+                    _coordinateField(
+                      'test-latitude',
+                      '기준 위도',
+                      _latitude,
+                      enabled,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    FilledButton(
+                      onPressed: () => Navigator.of(sheetContext).pop(),
+                      child: const Text('이 좌표로 출발'),
+                    ),
+                  ],
+                )
+              : OutlinedButton(
+                  onPressed: enabled ? () => _selectPlaceMode(true) : null,
+                  child: const Text('좌표로 직접 입력'),
+                ),
+        );
+      },
+    ),
+  );
+
+  // TODO: _buildLegacy 옛 경로 만들기 화면 정리 (팀 확인 후)
+  Widget _buildLegacy(BuildContext context) {
     final combined = widget.drawingControls != null;
     final distanceLabel = widget.targetDistanceKm?.toStringAsFixed(1);
     final enabled = !_busy && !_locating;
@@ -621,4 +862,268 @@ class _DrawingPreviewPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _DrawingPreviewPainter oldDelegate) =>
       oldDelegate.drawing != drawing;
+}
+
+/// 달릴 거리 휠 + 코스 검색 범위 세 칸 (시안 07의 두 휠 자리).
+class _DistanceRangeCard extends StatelessWidget {
+  const _DistanceRangeCard({
+    required this.distance,
+    required this.range,
+    required this.onRange,
+  });
+
+  final Widget? distance;
+  final _SearchRange range;
+  final ValueChanged<_SearchRange>? onRange;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final title = TextStyle(
+      color: t.label,
+      fontSize: 15,
+      fontWeight: FontWeight.w600,
+    );
+    final sub = TextStyle(color: t.secondary, fontSize: 13);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.xs,
+        AppSpacing.sm,
+        AppSpacing.xs,
+        AppSpacing.xs,
+      ),
+      decoration: BoxDecoration(
+        color: t.grouped,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.xs,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('달릴 거리', style: title),
+                      // TODO: 기능 연결 필요 (시안 07_draw_step1_wheels) - "약 N분 예상". 시간 추정 데이터 없음
+                      Text('4~8 km', style: sub),
+                    ],
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(left: AppSpacing.sm),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('코스 검색 범위', style: title),
+                      Text('출발지 반경', style: sub),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xxs),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: distance ?? const SizedBox.shrink()),
+                VerticalDivider(width: 1, thickness: .5, color: t.separator),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: AppSpacing.xs),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        for (final option in _SearchRange.values) ...[
+                          if (option != _SearchRange.values.first)
+                            const SizedBox(height: AppSpacing.xs),
+                          _RangeOption(
+                            option: option,
+                            selected: option == range,
+                            onPressed: onRange == null
+                                ? null
+                                : () => onRange!(option),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xxs),
+          Text(
+            '거리는 위아래로 스크롤해서 고르세요',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: t.secondary, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RangeOption extends StatelessWidget {
+  const _RangeOption({
+    required this.option,
+    required this.selected,
+    required this.onPressed,
+  });
+
+  final _SearchRange option;
+  final bool selected;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Semantics(
+      selected: selected,
+      child: SizedBox(
+        width: double.infinity,
+        height: 48,
+        child: TextButton(
+          key: ValueKey('search-range-${option.name}'),
+          onPressed: onPressed,
+          style: TextButton.styleFrom(
+            backgroundColor: selected ? t.strong : t.card,
+            foregroundColor: selected ? t.onStrong : t.label,
+            disabledForegroundColor: selected ? t.onStrong : t.secondary,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.sm + 1),
+            ),
+            textStyle: const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w600,
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
+          ),
+          child: Text(option.approachLabel),
+        ),
+      ),
+    );
+  }
+}
+
+/// 1단계 하단의 '출발 위치 · 변경' 카드.
+class _StartPlaceCard extends StatelessWidget {
+  const _StartPlaceCard({
+    required this.current,
+    required this.place,
+    required this.manualCoordinates,
+    required this.onTap,
+  });
+
+  final bool current;
+  final RoutePlace? place;
+  final bool manualCoordinates;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final (title, detail) = current
+        ? ('현재 위치', '루트를 찾을 때 GPS로 확인해요')
+        : switch (place) {
+            final RoutePlace p => (
+              p.name,
+              p.address == p.name ? null : p.address,
+            ),
+            null when manualCoordinates => ('직접 입력한 좌표', null),
+            null => ('장소를 선택해주세요', null),
+          };
+    return Material(
+      key: const Key('start-place-card'),
+      color: t.grouped,
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            child: Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: t.soft,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Center(
+                    child: RunlineIcon(
+                      current ? RunlineIcons.location : RunlineIcons.pin,
+                      size: 18,
+                      strokeWidth: 1.9,
+                      color: t.tint,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '출발 위치',
+                        style: TextStyle(color: t.secondary, fontSize: 13),
+                      ),
+                      Text.rich(
+                        TextSpan(
+                          text: title,
+                          style: TextStyle(
+                            color: t.label,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          children: [
+                            if (detail != null)
+                              TextSpan(
+                                text: ' · $detail',
+                                style: TextStyle(
+                                  color: t.secondary,
+                                  fontWeight: FontWeight.w400,
+                                ),
+                              ),
+                          ],
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+                Text(
+                  '변경',
+                  style: TextStyle(
+                    color: t.tint,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                RunlineIcon(
+                  RunlineIcons.chevronRight,
+                  size: 14,
+                  strokeWidth: 2.4,
+                  color: t.tertiary,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

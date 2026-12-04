@@ -41,6 +41,8 @@ abstract final class RunlinePalette {
   static const lightMapRoad = Color(0xFFFFFFFF);
   static const lightMapPark = Color(0xFFDCEFDF);
   static const lightMapRiver = Color(0xFFD3E4F7);
+  static const lightCanvas = Color(0xFFFAFAFC);
+  static const lightDots = Color(0xFFD1D1D6);
 
   // 다크
   static const darkTint = Color(0xFFFF8AF3);
@@ -68,6 +70,8 @@ abstract final class RunlinePalette {
   static const darkMapRoad = Color(0xFF30333C);
   static const darkMapPark = Color(0xFF1F3326);
   static const darkMapRiver = Color(0xFF1C2B40);
+  static const darkCanvas = Color(0xFF1C1C1E);
+  static const darkDots = Color(0xFF3A3A3C);
 }
 
 /// 라이트/다크에 따라 달라지는 RUNLINE 디자인 토큰.
@@ -104,6 +108,8 @@ class RunlineTokens extends ThemeExtension<RunlineTokens> {
     required this.mapRoad,
     required this.mapPark,
     required this.mapRiver,
+    required this.canvas,
+    required this.dots,
     required this.green,
     required this.red,
   });
@@ -168,6 +174,10 @@ class RunlineTokens extends ThemeExtension<RunlineTokens> {
   final Color mapRoad;
   final Color mapPark;
   final Color mapRiver;
+
+  /// 루트 그리기 캔버스 종이 / 점무늬.
+  final Color canvas;
+  final Color dots;
   final Color green;
   final Color red;
 
@@ -199,6 +209,8 @@ class RunlineTokens extends ThemeExtension<RunlineTokens> {
     mapRoad: RunlinePalette.lightMapRoad,
     mapPark: RunlinePalette.lightMapPark,
     mapRiver: RunlinePalette.lightMapRiver,
+    canvas: RunlinePalette.lightCanvas,
+    dots: RunlinePalette.lightDots,
     green: RunlinePalette.green,
     red: RunlinePalette.red,
   );
@@ -231,6 +243,8 @@ class RunlineTokens extends ThemeExtension<RunlineTokens> {
     mapRoad: RunlinePalette.darkMapRoad,
     mapPark: RunlinePalette.darkMapPark,
     mapRiver: RunlinePalette.darkMapRiver,
+    canvas: RunlinePalette.darkCanvas,
+    dots: RunlinePalette.darkDots,
     green: RunlinePalette.green,
     red: RunlinePalette.red,
   );
@@ -264,6 +278,8 @@ class RunlineTokens extends ThemeExtension<RunlineTokens> {
     Color? mapRoad,
     Color? mapPark,
     Color? mapRiver,
+    Color? canvas,
+    Color? dots,
     Color? green,
     Color? red,
   }) => RunlineTokens(
@@ -294,6 +310,8 @@ class RunlineTokens extends ThemeExtension<RunlineTokens> {
     mapRoad: mapRoad ?? this.mapRoad,
     mapPark: mapPark ?? this.mapPark,
     mapRiver: mapRiver ?? this.mapRiver,
+    canvas: canvas ?? this.canvas,
+    dots: dots ?? this.dots,
     green: green ?? this.green,
     red: red ?? this.red,
   );
@@ -330,6 +348,8 @@ class RunlineTokens extends ThemeExtension<RunlineTokens> {
       mapRoad: l(mapRoad, other.mapRoad),
       mapPark: l(mapPark, other.mapPark),
       mapRiver: l(mapRiver, other.mapRiver),
+      canvas: l(canvas, other.canvas),
+      dots: l(dots, other.dots),
       green: l(green, other.green),
       red: l(red, other.red),
     );

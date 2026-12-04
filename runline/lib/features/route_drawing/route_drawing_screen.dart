@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 
-import '../../app/app_colors.dart';
 import '../../app/app_spacing.dart';
+import '../../app/runline_tokens.dart';
+import '../../shared/widgets/app_wheel_picker.dart';
+import '../../shared/widgets/runline_icon.dart';
 import 'drawing_canvas.dart';
 import 'drawing_controller.dart';
 import 'drawing_presets.dart';
 import 'route_generation_screen.dart';
 
+/// 루트 그리기 1단계. 기준 시안: docs/design/RUNLINE_screens/06_draw_step1.png
 class RouteDrawingScreen extends StatefulWidget {
   const RouteDrawingScreen({super.key, this.onDrawingReady});
 
@@ -27,6 +30,9 @@ class _RouteDrawingScreenState extends State<RouteDrawingScreen> {
   );
   double _distanceKm = 6;
 
+  /// 기존 허용 범위 4~8 km, 0.5 km 단위 (시안의 1~42 km 대신).
+  static final _distances = [for (var i = 0; i <= 8; i++) 4 + i * .5];
+
   @override
   void dispose() {
     _drawing.dispose();
@@ -43,65 +49,126 @@ class _RouteDrawingScreenState extends State<RouteDrawingScreen> {
       drawingControls: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(
-              onPressed: _drawing.hasDrawing ? _drawing.clear : null,
-              child: const Text('초기화'),
-            ),
-          ),
           SizedBox(
             height: (MediaQuery.sizeOf(context).height - 450).clamp(
               240.0,
-              340.0,
+              280.0, // 시안 캔버스 높이 280
             ),
-            child: DrawingCanvas(controller: _drawing),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Wrap(
-            spacing: AppSpacing.xs,
-            runSpacing: AppSpacing.xs,
-            children: [
-              for (final preset in DrawingPreset.values)
-                _ShapeAction(
-                  preset: preset,
-                  selected: _drawing.selectedPreset == preset,
-                  onPressed: () => _drawing.selectPreset(preset),
+            child: Stack(
+              children: [
+                Positioned.fill(child: DrawingCanvas(controller: _drawing)),
+                if (!_drawing.hasDrawing)
+                  const Positioned.fill(
+                    child: IgnorePointer(child: _CanvasPlaceholder()),
+                  ),
+                // TODO: 기능 연결 필요 (시안 06_draw_step1) - 여러 획 지원 시 되돌리기 버튼 추가
+                Positioned(
+                  top: AppSpacing.xs,
+                  right: AppSpacing.xs,
+                  child: _CanvasToolButton(
+                    tooltip: '모두 지우기',
+                    icon: RunlineIcons.trash,
+                    onPressed: _drawing.hasDrawing ? _drawing.clear : null,
+                  ),
                 ),
-            ],
+              ],
+            ),
           ),
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: 20),
+          Text(
+            '또는 추천 모양 고르기',
+            style: TextStyle(
+              color: context.tokens.label,
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('달릴 거리', style: Theme.of(context).textTheme.titleMedium),
-              Text(
-                '${_distanceKm.toStringAsFixed(1)} km',
-                key: const Key('distance-range-label'),
-                style: Theme.of(context).textTheme.titleMedium
-                    ?.copyWith(color: AppColors.primary),
-              ),
+              for (final preset in DrawingPreset.values) ...[
+                if (preset != DrawingPreset.values.first)
+                  const SizedBox(width: AppSpacing.xs),
+                Expanded(
+                  child: _ShapeAction(
+                    preset: preset,
+                    selected: _drawing.selectedPreset == preset,
+                    onPressed: () => _drawing.selectPreset(preset),
+                  ),
+                ),
+              ],
             ],
-          ),
-          Slider(
-            key: const Key('target-distance-slider'),
-            value: _distanceKm,
-            min: 4,
-            max: 8,
-            divisions: 8,
-            label: '${_distanceKm.toStringAsFixed(1)} km',
-            semanticFormatterCallback: (value) =>
-                '${value.toStringAsFixed(1)} 킬로미터',
-            onChanged: (value) => setState(() => _distanceKm = value),
-          ),
-          const Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [Text('4 km'), Text('8 km')],
           ),
         ],
       ),
+      distanceControl: AppWheelPicker<double>(
+        key: const Key('target-distance-wheel'),
+        semanticLabel: '달릴 거리',
+        items: _distances,
+        value: _distanceKm,
+        labelOf: (km) =>
+            '${km == km.roundToDouble() ? km.toStringAsFixed(0) : km.toStringAsFixed(1)} km',
+        onChanged: (value) => setState(() => _distanceKm = value),
+      ),
     ),
   );
+}
+
+class _CanvasPlaceholder extends StatelessWidget {
+  const _CanvasPlaceholder();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        RunlineIcon(RunlineIcons.pencil, size: 28, color: t.tertiary),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          '여기에 손가락으로 그려주세요',
+          style: TextStyle(color: t.secondary, fontSize: 15),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          '한 번에 이어서 그리면 더 정확해요',
+          style: TextStyle(color: t.secondary, fontSize: 13),
+        ),
+      ],
+    );
+  }
+}
+
+class _CanvasToolButton extends StatelessWidget {
+  const _CanvasToolButton({
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  final String tooltip;
+  final String icon;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Opacity(
+      opacity: onPressed == null ? .4 : 1,
+      child: Material(
+        color: t.card,
+        shape: const CircleBorder(),
+        elevation: 1,
+        shadowColor: Colors.black26,
+        child: IconButton(
+          tooltip: tooltip,
+          onPressed: onPressed,
+          style: IconButton.styleFrom(fixedSize: const Size.square(44)),
+          icon: RunlineIcon(icon, size: 18, color: t.label),
+        ),
+      ),
+    );
+  }
 }
 
 class _ShapeAction extends StatelessWidget {
@@ -117,28 +184,37 @@ class _ShapeAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final icon = switch (preset) {
-      DrawingPreset.star => Icons.star_outline_rounded,
-      DrawingPreset.heart => Icons.favorite_border,
-      DrawingPreset.crescent => Icons.dark_mode_outlined,
+    final t = context.tokens;
+    final (icon, label) = switch (preset) {
+      DrawingPreset.star => (RunlineIcons.star, '별'),
+      DrawingPreset.heart => (RunlineIcons.heart, '하트'),
+      DrawingPreset.crescent => (RunlineIcons.moon, '달'),
     };
     return Semantics(
       selected: selected,
-      child: OutlinedButton.icon(
-        key: ValueKey('preset-${preset.name}'),
-        onPressed: onPressed,
-        icon: Icon(icon, size: 16),
-        label: Text(preset.label),
-        style: OutlinedButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-          minimumSize: const Size(0, 36),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          backgroundColor: selected ? DrawingCanvas.paperColor : null,
-          foregroundColor: selected
-              ? AppColors.primary
-              : Theme.of(context).colorScheme.onSurface,
-          side: BorderSide(
-            color: selected ? AppColors.primary : AppColors.border,
+      child: SizedBox(
+        height: 64,
+        child: TextButton(
+          key: ValueKey('preset-${preset.name}'),
+          onPressed: onPressed,
+          style: TextButton.styleFrom(
+            backgroundColor: selected ? t.strong : t.grouped,
+            foregroundColor: selected ? t.onStrong : t.label,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.button),
+            ),
+            textStyle: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              RunlineIcon(icon, size: 22, color: selected ? t.accent : t.tint),
+              const SizedBox(width: AppSpacing.xs),
+              Text(label),
+            ],
           ),
         ),
       ),
