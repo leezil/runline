@@ -45,13 +45,15 @@ void main() {
       await tester.pumpAndSettle();
       final screen = tester.widget<RunningScreen>(find.byType(RunningScreen));
       expect(screen.selectedRoute, same(selected));
+      expect(find.text('${selected.name} · 6.2km'), findsOneWidget);
+      await tester.tap(find.text('지도'));
+      await tester.pumpAndSettle();
       final map = tester.widget<RunlineMapView>(find.byType(RunlineMapView));
       expect(map.routeCoordinates, same(selected.coordinates));
       expect(map.routeCoordinates.first.latitude, 37.5);
       expect(map.routeCoordinates.first.longitude, 127.1);
-      expect(find.textContaining('추천 경로 러닝'), findsOneWidget);
-      expect(find.text('목표 6.20 km'), findsOneWidget);
-      await tester.pageBack();
+      expect(find.byKey(const Key('course-progress')), findsOneWidget);
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.byType(RouteRecommendationScreen), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -81,13 +83,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(timer.status, RunningStatus.paused);
       expect(find.text('00:10'), findsOneWidget);
-      expect(find.text('0.03 km'), findsOneWidget);
-      expect(find.text('목표 5.00 km'), findsOneWidget);
+      expect(find.text('0.03'), findsOneWidget);
+      expect(find.text('오늘 목표 · 5km'), findsOneWidget);
       expect(source.subscriptions, 0);
-      await tester.tap(find.text('종료'));
+      // 목표 러닝은 종료 버튼을 길게 눌러야 끝난다. 짧게 누르면 안내만 보인다.
+      await tester.tap(find.byTooltip('종료'));
       await tester.pumpAndSettle();
       expect(timer.status, RunningStatus.paused);
-      await tester.longPress(find.text('종료'));
+      expect(find.text('종료하려면 길게 눌러주세요'), findsOneWidget);
+      await tester.longPress(find.byTooltip('종료'));
       await tester.pumpAndSettle();
       final saved = (await history.list(finished: true)).single;
       expect(saved.id, 'test-session');

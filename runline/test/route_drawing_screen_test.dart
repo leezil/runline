@@ -99,7 +99,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(RunningScreen), findsOneWidget);
       expect(find.text('러닝 시작 준비'), findsOneWidget);
-      await tester.tap(find.text('종료'));
+      await tester.tap(find.byTooltip('종료'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('확인'));
       await tester.pumpAndSettle();

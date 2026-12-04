@@ -61,7 +61,7 @@ void main() {
         ),
       ));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('종료'));
+      await tester.tap(find.byTooltip('종료'));
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pumpAndSettle();
       expect(find.text('러닝 결과'), findsOneWidget);
@@ -96,7 +96,7 @@ void main() {
         GpsPoint(0, 10 / 111195, 3, now.subtract(const Duration(seconds: 1))),
       );
       await tester.pump();
-      await tester.tap(find.text('종료'));
+      await tester.tap(find.byTooltip('종료'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('running-storage-error')), findsOneWidget);
       expect(find.byKey(const Key('open-running-record')), findsNothing);
@@ -236,6 +236,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await tester.tap(find.text('지도'));
+      await tester.pumpAndSettle();
       final now = DateTime.now();
       source.controller.add(
         GpsPoint(0, 0, 3, now.subtract(const Duration(seconds: 6))),
@@ -257,7 +259,7 @@ void main() {
       await tester.pump();
       expect(map().followLocation, isTrue);
       expect(map().recenterToken, 1);
-      await tester.tap(find.text('일시정지'));
+      await tester.tap(find.byTooltip('일시정지'));
       await tester.pump();
       source.controller.add(
         GpsPoint(0, 500 / 111195, 3, now.subtract(const Duration(seconds: 1))),

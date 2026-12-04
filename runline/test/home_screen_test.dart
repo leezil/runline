@@ -174,9 +174,9 @@ void main() {
           7.5,
         ),
       );
-      expect(find.text('목표 7.50 km'), findsOneWidget);
+      expect(find.text('오늘 목표 · 7.5km'), findsOneWidget);
       expect(find.text('러닝 시작 준비'), findsOneWidget);
-      await tester.longPress(find.text('종료'));
+      await tester.longPress(find.byTooltip('종료'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('확인'));
       await tester.pumpAndSettle();
@@ -190,7 +190,7 @@ void main() {
         isNull,
       );
       expect(find.byKey(const Key('running-goal-label')), findsNothing);
-      await tester.tap(find.text('종료'));
+      await tester.tap(find.byTooltip('종료'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('확인'));
       await tester.pumpAndSettle();
@@ -291,11 +291,11 @@ void main() {
           const Duration(minutes: 35),
         ),
       );
-      expect(find.text('목표 35:00'), findsOneWidget);
-      expect(find.text('0.00 km'), findsOneWidget);
+      expect(find.text('오늘 목표 · 35분'), findsOneWidget);
+      expect(find.text('0.00'), findsOneWidget);
       expect(find.text('00:00'), findsOneWidget);
       expect(find.text("--'--\""), findsOneWidget);
-      await tester.longPress(find.text('종료'));
+      await tester.longPress(find.byTooltip('종료'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('확인'));
       await tester.pumpAndSettle();

@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../facilities/facility_api.dart';
 import '../facilities/facility_controller.dart';
@@ -7,10 +10,11 @@ import '../facilities/facility_controls.dart';
 import '../../app/app_spacing.dart';
 import '../../shared/widgets/runline_map_view.dart';
 import 'running_timer.dart';
-import 'goal_running_view.dart';
 import 'running_goal.dart';
 import 'running_map_sheet.dart';
 import 'running_tabs.dart';
+import 'route_navigation.dart';
+import '../../app/runline_tokens.dart';
 import 'running_controller.dart';
 import 'running_location.dart';
 import '../route_recommendation/recommended_route.dart';
@@ -200,6 +204,188 @@ class _RunningScreenState extends State<RunningScreen>
     if (mounted) setState(() {});
   }
 
+  String _goalLabel(RunningGoal goal) => switch (goal) {
+    DistanceGoal(:final distanceKm) => '오늘 목표 · ${_km(distanceKm)}',
+    DurationGoal(:final duration) => '오늘 목표 · ${duration.inMinutes}분',
+  };
+
+  /// 5 → "5km", 6.2 → "6.2km" (시안 표기).
+  static String _km(double km) =>
+      '${km == km.roundToDouble() ? km.toStringAsFixed(0) : km.toStringAsFixed(1)}km';
+
+  static String _clock(Duration duration) {
+    final seconds = duration.inSeconds;
+    final h = seconds ~/ 3600;
+    final m = (seconds % 3600 ~/ 60).toString().padLeft(2, '0');
+    final s = (seconds % 60).toString().padLeft(2, '0');
+    return h > 0 ? '$h:$m:$s' : '$m:$s';
+  }
+
+  /// 러닝 중 화면 (시안 10~12). 버튼 동작·활성 조건은 이전 화면과 같다.
+  Widget _dashboard(RouteNavigation? nav, Widget map, Widget gpsStatus) {
+    final status = _timer.status;
+    final active = status == RunningStatus.running;
+    final ready = status == RunningStatus.ready;
+    final goal = _run.goal;
+    final distanceKm = _run.measurement.distanceMeters / 1000;
+
+    // 루트 러닝은 GPS 총거리가 아니라 코스 통과 비율로 진행을 보여준다.
+    final RunningGoalProgress? progress = nav != null
+        ? RunningGoalProgress(
+            value: nav.progress,
+            remaining:
+                '남은 거리 ${(nav.remainingMeters / 1000).toStringAsFixed(2)}km',
+            reached: nav.completed,
+          )
+        : switch (goal) {
+            DistanceGoal(:final distanceKm) => RunningGoalProgress(
+              value: _run.goalProgress,
+              remaining:
+                  '남은 거리 ${math.max(0, distanceKm - _run.measurement.distanceMeters / 1000).toStringAsFixed(2)}km',
+              reached: _run.goalProgress >= 1,
+            ),
+            DurationGoal(:final duration) => RunningGoalProgress(
+              value: _run.goalProgress,
+              remaining:
+                  '남은 시간 ${_clock(duration > _timer.elapsed ? duration - _timer.elapsed : Duration.zero)}',
+              reached: _run.goalProgress >= 1,
+            ),
+            null => null,
+          };
+
+    final RunningControls controls;
+    if (nav == null && goal != null) {
+      // 목표 러닝: 종료는 길게 눌러야 하고, 달리는 중에는 일시정지 버튼을 길게 눌러도 끝난다.
+      controls = RunningControls(
+        running: active,
+        toggleLabel: active ? '일시정지' : (ready ? '다시 시작' : '재개'),
+        onToggle: active
+            ? _run.pause
+            : _loadingHistory || _run.preparing
+            ? null
+            : _run.startOrResume,
+        onToggleLongPress: active ? _finish : null,
+        onFinishLongPress: _loadingHistory ? null : _finish,
+        finishHint: '종료하려면 길게 눌러주세요',
+      );
+    } else {
+      final toggleDisabled = _run.preparing || _loadingHistory;
+      controls = RunningControls(
+        running: active,
+        toggleLabel: switch (status) {
+          RunningStatus.ready => '다시 시작',
+          RunningStatus.paused => '재개',
+          _ => '일시정지',
+        },
+        onToggle: toggleDisabled
+            ? null
+            : () {
+                if (_timer.status == RunningStatus.running) {
+                  _run.pause();
+                } else {
+                  _run.startOrResume();
+                }
+              },
+        onFinish: _loadingHistory ? null : _finish,
+      );
+    }
+
+    return RunningDashboard(
+      status: switch (status) {
+        RunningStatus.running => '러닝 중',
+        RunningStatus.paused => '일시정지',
+        _ => '러닝 시작 준비',
+      },
+      statusColor: switch (status) {
+        RunningStatus.running => RunlinePalette.accent,
+        RunningStatus.paused => RunningColors.paused,
+        _ => RunningColors.sub,
+      },
+      planLabel: nav != null
+          ? Text(
+              '${_route!.name} · ${_km(_route!.distanceKm)}',
+              key: const Key('running-mode'),
+            )
+          : goal != null
+          ? Text(_goalLabel(goal), key: const Key('running-goal-label'))
+          : const Text('자유 러닝', key: Key('running-mode')),
+      gpsStatus: gpsStatus,
+      distanceKm: distanceKm,
+      elapsed: _timer.formattedElapsed,
+      pace: _run.pace,
+      measurement: _run.measurement,
+      map: map,
+      controls: controls,
+      goal: progress,
+      route: nav == null
+          ? null
+          : RunningRouteInfo(
+              progress: nav.progress,
+              guidance: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    !nav.passageReliable &&
+                            _timer.status == RunningStatus.running
+                        ? '정확한 GPS 신호를 기다리고 있어요. 코스 통과 판정을 잠시 미뤄요.'
+                        : nav.offRoute
+                        ? '추천 코스를 벗어났어요. 핑크 코스로 돌아가세요.'
+                        : nav.completed
+                        ? '코스를 완주했어요.'
+                        : '코스 시작점에서 순서대로 달려주세요. 주황 화살표가 다음 방향이에요.',
+                    key: const Key('route-guidance'),
+                  ),
+                  Text(
+                    '코스 통과 ${(nav.passedMeters / 1000).toStringAsFixed(2)}km · 남은 코스 ${(nav.remainingMeters / 1000).toStringAsFixed(2)}km',
+                    key: const Key('course-distances'),
+                  ),
+                ],
+              ),
+            ),
+      notices: [
+        if (_loadingHistory)
+          const Text(
+            '저장된 러닝 확인 중',
+            style: TextStyle(color: RunningColors.sub, fontSize: 13),
+          ),
+        if (_storageError)
+          Container(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.xs,
+              AppSpacing.sm,
+            ),
+            decoration: BoxDecoration(
+              color: RunlinePalette.darkWarnBg,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+            ),
+            child: Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    '기록을 저장하지 못했어요. 저장 공간과 브라우저 설정을 확인해주세요.',
+                    key: Key('running-storage-error'),
+                    style: TextStyle(
+                      color: RunlinePalette.darkWarnText,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: _retryingStorage ? null : _retryStorage,
+                  style: TextButton.styleFrom(
+                    foregroundColor: RunlinePalette.darkWarnText,
+                  ),
+                  child: const Text('저장 다시 시도'),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: _run,
@@ -234,55 +420,61 @@ class _RunningScreenState extends State<RunningScreen>
               },
             ),
           ),
+          // 지도 위쪽 양끝은 거리·시간 표시가 쓰고, 아래쪽은 하단 조작 버튼에 가려질 수 있어
+          // 지도 버튼은 오른쪽 위 시간 표시 아래에 세로로 둔다.
           Positioned(
             right: 8,
-            top: 8,
-            child: FacilityControls(controller: _facilities),
-          ),
-          Positioned(
-            right: 8,
-            bottom: 8,
-            child: FloatingActionButton.small(
-              heroTag: 'running-location',
-              key: const Key('recenter-location'),
-              tooltip: _following ? '현재 위치 추적 중' : '현재 위치로 돌아가기',
-              onPressed: _run.currentPosition == null
-                  ? null
-                  : () => setState(() {
-                      _following = true;
-                      _recenter++;
-                    }),
-              child: Icon(_following ? Icons.gps_fixed : Icons.gps_not_fixed),
+            top: 56,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                FacilityControls(controller: _facilities),
+                const SizedBox(height: 8),
+                FloatingActionButton.small(
+                  heroTag: 'running-location',
+                  key: const Key('recenter-location'),
+                  tooltip: _following ? '현재 위치 추적 중' : '현재 위치로 돌아가기',
+                  onPressed: _run.currentPosition == null
+                      ? null
+                      : () => setState(() {
+                          _following = true;
+                          _recenter++;
+                        }),
+                  child: Icon(
+                    _following ? Icons.gps_fixed : Icons.gps_not_fixed,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
       );
+      final gpsMessage = switch (_run.gpsStatus) {
+        GpsStatus.connecting => 'GPS 연결 중',
+        GpsStatus.tracking => '위치 측정 중',
+        GpsStatus.weak => 'GPS 신호가 약합니다. 열린 공간에서 신호를 확인해주세요.',
+        GpsStatus.denied => '위치 권한이 필요합니다. 허용 후 다시 시작해주세요.',
+        GpsStatus.deniedForever => '위치 권한이 차단되었습니다. 앱 또는 브라우저 설정에서 허용해주세요.',
+        GpsStatus.serviceDisabled => '위치 서비스를 켜주세요.',
+        GpsStatus.unavailable => '위치를 사용할 수 없습니다. 지원 환경과 연결을 확인해주세요.',
+        GpsStatus.paused => 'GPS 측정 일시정지',
+        GpsStatus.finished => 'GPS 측정 종료',
+      };
+      if (!finished) {
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle.light,
+          child: _dashboard(
+            nav,
+            map,
+            Text(gpsMessage, key: const Key('gps-status'), maxLines: 2),
+          ),
+        );
+      }
       final gpsStatus = Text(
-        switch (_run.gpsStatus) {
-          GpsStatus.connecting => 'GPS 연결 중',
-          GpsStatus.tracking => '위치 측정 중',
-          GpsStatus.weak => 'GPS 신호가 약합니다. 열린 공간에서 신호를 확인해주세요.',
-          GpsStatus.denied => '위치 권한이 필요합니다. 허용 후 다시 시작해주세요.',
-          GpsStatus.deniedForever => '위치 권한이 차단되었습니다. 앱 또는 브라우저 설정에서 허용해주세요.',
-          GpsStatus.serviceDisabled => '위치 서비스를 켜주세요.',
-          GpsStatus.unavailable => '위치를 사용할 수 없습니다. 지원 환경과 연결을 확인해주세요.',
-          GpsStatus.paused => 'GPS 측정 일시정지',
-          GpsStatus.finished => 'GPS 측정 종료',
-        },
+        gpsMessage,
         key: const Key('gps-status'),
         textAlign: TextAlign.center,
       );
-      if (!finished && _run.goal != null && nav == null) {
-        return GoalRunningView(
-          run: _run,
-          map: map,
-          gpsStatus: gpsStatus,
-          loading: _loadingHistory,
-          storageError: _storageError,
-          retryStorage: _retryingStorage ? null : _retryStorage,
-          finish: _finish,
-        );
-      }
       final distance =
           '${(_run.measurement.distanceMeters / 1000).toStringAsFixed(2)} km';
       final details = Column(
@@ -296,7 +488,7 @@ class _RunningScreenState extends State<RunningScreen>
           ),
           Text(
             nav != null
-                ? '반투명 파랑: 남은 코스 · 진한 파랑: 통과 · 보라: 실제 이동 · 주황 화살표: 진행 방향'
+                ? '반투명 핑크: 남은 코스 · 진한 핑크: 통과 · 보라: 실제 이동 · 주황 화살표: 진행 방향'
                 : '초록: 실제 이동 · 청록 마커: 현재 위치',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodySmall,
@@ -319,7 +511,7 @@ class _RunningScreenState extends State<RunningScreen>
               !nav.passageReliable && _timer.status == RunningStatus.running
                   ? '정확한 GPS 신호를 기다리고 있습니다. 코스 통과 판정을 보류합니다.'
                   : nav.offRoute
-                  ? '추천 코스를 벗어났습니다. 파란 코스로 돌아가세요.'
+                  ? '추천 코스를 벗어났습니다. 핑크 코스로 돌아가세요.'
                   : nav.completed
                   ? '코스를 완주했습니다.'
                   : '코스 시작점에서 순서대로 진행하세요. 주황 화살표로 다음 방향을 확인하세요.',
@@ -356,90 +548,35 @@ class _RunningScreenState extends State<RunningScreen>
           ],
         ],
       );
-      final toggleDisabled = _run.preparing || _loadingHistory;
-      void pauseOrResume() {
-        if (_timer.status == RunningStatus.running) {
-          _run.pause();
-        } else {
-          _run.startOrResume();
-        }
-      }
-
-      final toggleIcon = _timer.status == RunningStatus.running
-          ? Icons.pause
-          : Icons.play_arrow;
-      final toggleLabel = switch (_timer.status) {
-        RunningStatus.ready => '다시 시작',
-        RunningStatus.paused => '재개',
-        _ => '일시정지',
-      };
-      final compactActions = Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          IconButton.outlined(
-            tooltip: toggleLabel,
-            onPressed: toggleDisabled ? null : pauseOrResume,
-            iconSize: 18,
-            icon: Icon(toggleIcon),
-          ),
-          const SizedBox(width: 4),
-          IconButton.filled(
-            tooltip: '종료',
-            onPressed: _loadingHistory ? null : _finish,
-            iconSize: 18,
-            icon: const Icon(Icons.stop),
-          ),
-        ],
-      );
       final actions = Padding(
         padding: const EdgeInsets.all(AppSpacing.sm),
-        child: finished
-            ? Row(
-                children: [
-                  if (_recorder?.savedRecord?.isFinished == true)
-                    Expanded(
-                      child: OutlinedButton(
-                        key: const Key('open-running-record'),
-                        onPressed: _saving
-                            ? null
-                            : () => Navigator.of(context).push<void>(
-                                MaterialPageRoute(
-                                  builder: (_) => RunningRecordDetailScreen(
-                                    recordId: _recorder!.id,
-                                    repository: _recorder!.repository,
-                                  ),
-                                ),
-                              ),
-                        child: const Text('기록 상세'),
-                      ),
-                    ),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: _saving ? null : _returnHome,
-                      child: const Text('확인'),
-                    ),
-                  ),
-                ],
-              )
-            : Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: toggleDisabled ? null : pauseOrResume,
-                      icon: Icon(toggleIcon),
-                      label: Text(toggleLabel),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: _loadingHistory ? null : _finish,
-                      icon: const Icon(Icons.stop),
-                      label: const Text('종료'),
-                    ),
-                  ),
-                ],
+        child: Row(
+          children: [
+            if (_recorder?.savedRecord?.isFinished == true)
+              Expanded(
+                child: OutlinedButton(
+                  key: const Key('open-running-record'),
+                  onPressed: _saving
+                      ? null
+                      : () => Navigator.of(context).push<void>(
+                          MaterialPageRoute(
+                            builder: (_) => RunningRecordDetailScreen(
+                              recordId: _recorder!.id,
+                              repository: _recorder!.repository,
+                            ),
+                          ),
+                        ),
+                  child: const Text('기록 상세'),
+                ),
               ),
+            Expanded(
+              child: FilledButton(
+                onPressed: _saving ? null : _returnHome,
+                child: const Text('확인'),
+              ),
+            ),
+          ],
+        ),
       );
       final sheet = RunningMapSheet(
         map: map,
@@ -449,9 +586,8 @@ class _RunningScreenState extends State<RunningScreen>
         details: details,
         scrollableDetails: nav != null,
         actions: actions,
-        compactActions: finished ? null : compactActions,
         revealDetails: _storageError,
-        collapsible: !finished,
+        collapsible: false,
       );
       final screen = Scaffold(
         appBar: AppBar(
@@ -462,18 +598,8 @@ class _RunningScreenState extends State<RunningScreen>
             RunningStatus.running => '러닝 진행 중',
           }),
         ),
-        body: SafeArea(
-          top: false,
-          child: !finished && nav == null
-              ? RunningTabs(
-                  running: sheet,
-                  measurement: _run.measurement,
-                  elapsed: _timer.formattedElapsed,
-                )
-              : sheet,
-        ),
+        body: SafeArea(top: false, child: sheet),
       );
-      if (!finished) return screen;
       return PopScope<void>(
         canPop: false,
         onPopInvokedWithResult: (didPop, _) {

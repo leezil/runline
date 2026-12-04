@@ -23,6 +23,14 @@ abstract final class RunlineIcons {
   static const star = 'M12 3l2.6 5.6 6 .6-4.5 4 1.3 6-5.4-3.1-5.4 3.1 1.3-6-4.5-4 6-.6L12 3Z';
   static const moon = 'M19 14.5A7.5 7.5 0 1 1 9.5 5 6 6 0 0 0 19 14.5Z';
   static const trash = 'M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13';
+  static const lock = 'M5 11h14v10H5z M8 11V8a4 4 0 0 1 8 0v3';
+  static const pause = 'M8 5v14 M16 5v14';
+
+  /// 채우기용 (fill: true).
+  static const stop = 'M6 6h12v12H6z';
+
+  /// 채우기용 (fill: true).
+  static const play = 'M8 5v14l11-7L8 5Z';
   static const location =
       'M12 2.5v3 M12 18.5v3 M2.5 12h3 M18.5 12h3 M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10Z M12 13.6a1.6 1.6 0 1 0 0-3.2 1.6 1.6 0 0 0 0 3.2Z';
 
