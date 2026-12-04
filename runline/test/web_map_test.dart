@@ -36,7 +36,7 @@ void main() {
     );
     await tester.tap(find.text('종료'));
     await tester.pumpAndSettle();
-    expect(find.text('좋은 아침이에요, 러너!'), findsOneWidget);
+    expect(find.byKey(const Key('home-start-button')), findsOneWidget);
     expect(
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
       2,

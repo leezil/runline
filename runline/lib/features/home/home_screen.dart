@@ -1,18 +1,24 @@
 import 'package:flutter/material.dart';
 
-import '../../app/app_colors.dart';
 import '../../app/app_spacing.dart';
+import '../../app/runline_tokens.dart';
+import '../../shared/widgets/coming_soon.dart';
+import '../../shared/widgets/runline_icon.dart';
 import '../settings/settings_screen.dart';
-import '../../shared/widgets/app_card.dart';
 import '../route_drawing/route_drawing_screen.dart';
 import '../running/running_screen.dart';
 import '../running/running_goal.dart';
+import '../running/history/running_record.dart';
 import '../running/history/running_record_detail_screen.dart';
 import '../running/history/running_history_repository.dart';
 import 'running_goal_dialog.dart';
 
+/// 홈. 기준 시안: docs/design/RUNLINE_screens/03_home.png
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.signedIn = false});
+
+  /// 로그인 여부 (MainShell의 세션 상태).
+  final bool signedIn;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -21,6 +27,8 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   static const _weeklyGoalKm = 20;
   late Future<double> _weeklyDistance;
+  late Future<bool> _hasAnyRecord;
+  late Future<RunningRecord?> _recentRouteRecord;
 
   @override
   void initState() {
@@ -41,18 +49,31 @@ class _HomeScreenState extends State<HomeScreen> {
     final now = DateTime.now();
     final monday = DateTime(now.year, now.month, now.day - now.weekday + 1);
     final nextMonday = DateTime(monday.year, monday.month, monday.day + 7);
-    _weeklyDistance = RunningHistory.open()
-        .then((repository) => repository.list(finished: true))
-        .then((records) {
-          var meters = 0.0;
-          for (final record in records) {
-            final start = record.startedAt.toLocal();
-            if (!start.isBefore(monday) && start.isBefore(nextMonday)) {
-              meters += record.distanceMeters;
-            }
-          }
-          return meters / 1000;
-        });
+    final finished = RunningHistory.open().then(
+      (repository) => repository.list(finished: true),
+    );
+    _weeklyDistance = finished.then((records) {
+      var meters = 0.0;
+      for (final record in records) {
+        final start = record.startedAt.toLocal();
+        if (!start.isBefore(monday) && start.isBefore(nextMonday)) {
+          meters += record.distanceMeters;
+        }
+      }
+      return meters / 1000;
+    });
+    _hasAnyRecord = finished.then((records) => records.isNotEmpty);
+    // 최근 루트 카드: 루트를 따라 달린 가장 최근 완료 기록 (기존 저장 기록에서 읽기만 함)
+    _recentRouteRecord = finished.then((records) {
+      RunningRecord? latest;
+      for (final record in records) {
+        if (record.route == null) continue;
+        if (latest == null || record.startedAt.isAfter(latest.startedAt)) {
+          latest = record;
+        }
+      }
+      return latest;
+    });
   }
 
   Future<void> _setGoal(BuildContext context) async {
@@ -71,143 +92,143 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  void _openSettings(BuildContext context) => Navigator.of(context).push<void>(
+    MaterialPageRoute(builder: (_) => const SettingsScreen()),
+  );
+
+  void _openRouteDrawing(BuildContext context) => Navigator.of(context).push<void>(
+    MaterialPageRoute(
+      settings: const RouteSettings(name: RouteDrawingScreen.routeName),
+      builder: (_) => const RouteDrawingScreen(),
+    ),
+  );
+
+  void _openHistory(BuildContext context) => Navigator.of(context).push<void>(
+    MaterialPageRoute(builder: (_) => const RunningHistoryListScreen()),
+  );
+
+  void _openRecord(BuildContext context, RunningRecord record) =>
+      Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => RunningRecordDetailScreen(recordId: record.id),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SizedBox(height: AppSpacing.md),
-          Row(
-            children: [
-              Expanded(
-                child: Text('좋은 아침이에요, 러너!', style: textTheme.headlineMedium),
-              ),
-              IconButton(
-                tooltip: '설정',
-                onPressed: () => Navigator.of(context).push<void>(
-                  MaterialPageRoute(builder: (_) => const SettingsScreen()),
-                ),
-                icon: const CircleAvatar(
-                  radius: 20,
-                  backgroundColor: Color(0xFFE6E9FF),
-                  child: Icon(Icons.person_outline, color: AppColors.primary),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Text('오늘의 목표까지 한 걸음 더 달려볼까요?', style: textTheme.bodyMedium),
-          const SizedBox(height: AppSpacing.lg),
-          FutureBuilder<double>(
-            future: _weeklyDistance,
-            builder: (context, snapshot) {
-              final distance = snapshot.data;
-              final progressLabel = switch (distance) {
-                final double km =>
-                  '목표의 ${(km / _weeklyGoalKm * 100).round()}%를 달성했어요.',
-                null when snapshot.hasError => '러닝 기록을 불러오지 못했습니다.',
-                null => '러닝 기록을 불러오는 중입니다.',
-              };
-              return AppCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.local_fire_department_outlined,
-                          color: Color(0xFFFF7A45),
-                        ),
-                        const SizedBox(width: AppSpacing.xs),
-                        Text('러닝 목표', style: textTheme.titleMedium),
-                        const Spacer(),
-                        Text(
-                          '목표 $_weeklyGoalKm km',
-                          style: textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    Text(
-                      distance == null
-                          ? '— km'
-                          : '${distance.toStringAsFixed(2)} km',
-                      style: textTheme.headlineLarge,
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(99),
-                      child: LinearProgressIndicator(
-                        value: distance == null
-                            ? 0
-                            : (distance / _weeklyGoalKm).clamp(0.0, 1.0),
-                        minHeight: 8,
-                        color: AppColors.primary,
-                        backgroundColor: Color(0xFFE6E9FF),
+    final t = context.tokens;
+    return ColoredBox(
+      color: t.bg,
+      child: CustomScrollView(
+        slivers: [
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 600),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, AppSpacing.md),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _HomeHeader(
+                        signedIn: widget.signedIn,
+                        onOpenSettings: () => _openSettings(context),
                       ),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(progressLabel, style: textTheme.bodySmall),
-                  ],
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: AppSpacing.xxl),
-          Center(
-            child: ElevatedButton(
-              key: const Key('home-start-button'),
-              style: _circleButtonStyle(220, elevation: 4),
-              onPressed: () => Navigator.of(context).push<void>(
-                MaterialPageRoute(builder: (_) => const RunningScreen()),
-              ),
-              child: const Text(
-                'START',
-                style: TextStyle(fontSize: 44, fontWeight: FontWeight.w900),
-              ),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.xxl),
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 280),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  _HomeCircleAction(
-                    icon: Icons.edit_outlined,
-                    label: '루트 그리기',
-                    onPressed: () => Navigator.of(context).push<void>(
-                      MaterialPageRoute(
-                        settings: const RouteSettings(
-                          name: RouteDrawingScreen.routeName,
+                      const SizedBox(height: AppSpacing.lg),
+                      Text(
+                        '오늘은 어떤 길을\n달릴까요?',
+                        style: TextStyle(
+                          color: t.label,
+                          fontSize: 28,
+                          fontWeight: FontWeight.w700,
+                          height: 34 / 28,
+                          letterSpacing: -0.3,
                         ),
-                        builder: (_) => const RouteDrawingScreen(),
                       ),
-                    ),
+                      const SizedBox(height: 20),
+                      FutureBuilder<double>(
+                        future: _weeklyDistance,
+                        builder: (context, snapshot) => switch (snapshot) {
+                          AsyncSnapshot(hasError: true) => const _WeeklyGoalMessage(
+                            message: '러닝 기록을 불러오지 못했습니다.',
+                          ),
+                          AsyncSnapshot(:final double data) when data > 0 =>
+                            _WeeklyGoalProgress(
+                              distanceKm: data,
+                              goalKm: _weeklyGoalKm,
+                              // TODO: 기능 연결 필요 (시안 05_weekly_goal) - 이번 주 목표 설정 시트
+                              onTap: () => showComingSoon(context),
+                              onOpenHistory: () => _openHistory(context),
+                            ),
+                          // TODO: 기능 연결 필요 (시안 05_weekly_goal) - 이번 주 목표 설정 시트
+                          AsyncSnapshot(hasData: true) => FutureBuilder<bool>(
+                            future: _hasAnyRecord,
+                            builder: (context, history) => _WeeklyGoalEmpty(
+                              onTap: () => showComingSoon(context),
+                              // 지난 기록이 하나도 없으면 링크를 숨김
+                              onOpenHistory: history.data == true
+                                  ? () => _openHistory(context)
+                                  : null,
+                            ),
+                          ),
+                          _ => const _WeeklyGoalSkeleton(),
+                        },
+                      ),
+                      FutureBuilder<RunningRecord?>(
+                        future: _recentRouteRecord,
+                        builder: (context, snapshot) {
+                          final record = snapshot.data;
+                          if (record == null) return const SizedBox.shrink();
+                          return Padding(
+                            padding: const EdgeInsets.only(top: AppSpacing.sm),
+                            child: _RecentRouteCard(
+                              record: record,
+                              onOpen: () => _openRecord(context, record),
+                              // TODO: 기능 연결 필요 (시안 03_home) - 최근 루트로 다시 달리기
+                              onRunAgain: () => showComingSoon(context),
+                            ),
+                          );
+                        },
+                      ),
+                      // 핵심 액션은 엄지 영역(화면 하단)으로 내림
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.bottomCenter,
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: AppSpacing.xl, bottom: AppSpacing.lg),
+                            child: _StartButton(
+                              onPressed: () => Navigator.of(context).push<void>(
+                                MaterialPageRoute(builder: (_) => const RunningScreen()),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _HomeAction(
+                              icon: RunlineIcons.pencil,
+                              label: '루트 그리기',
+                              onPressed: () => _openRouteDrawing(context),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: _HomeAction(
+                              icon: RunlineIcons.flag,
+                              label: '오늘 목표',
+                              onPressed: () => _setGoal(context),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                  _HomeCircleAction(
-                    icon: Icons.flag_outlined,
-                    label: '목표 설정',
-                    onPressed: () => _setGoal(context),
-                  ),
-                ],
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          TextButton.icon(
-            key: const Key('home-running-history'),
-            onPressed: () => Navigator.of(context).push<void>(
-              MaterialPageRoute(
-                builder: (_) => const RunningHistoryListScreen(),
-              ),
-            ),
-            icon: const Icon(Icons.history),
-            label: const Text('러닝 기록'),
           ),
         ],
       ),
@@ -215,46 +236,503 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-ButtonStyle _circleButtonStyle(double diameter, {required double elevation}) =>
-    ElevatedButton.styleFrom(
-      backgroundColor: AppColors.primary,
-      foregroundColor: Colors.white,
-      shape: const CircleBorder(),
-      minimumSize: Size.square(diameter),
-      fixedSize: Size.square(diameter),
-      padding: EdgeInsets.zero,
-      elevation: elevation,
-    );
+class _HomeHeader extends StatelessWidget {
+  const _HomeHeader({required this.signedIn, required this.onOpenSettings});
 
-class _HomeCircleAction extends StatelessWidget {
-  const _HomeCircleAction({
-    required this.icon,
-    required this.label,
-    required this.onPressed,
+  final bool signedIn;
+  final VoidCallback onOpenSettings;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final titleStyle = TextStyle(
+      color: t.label,
+      fontSize: 17,
+      fontWeight: FontWeight.w600,
+      height: 22 / 17,
+    );
+    return SizedBox(
+      height: 44,
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              button: true,
+              label: signedIn ? '프로필 및 설정' : '로그인하기',
+              excludeSemantics: true,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onOpenSettings,
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 20,
+                      backgroundColor: signedIn ? t.avatar : t.grouped,
+                      child: RunlineIcon(
+                        RunlineIcons.person,
+                        size: 22,
+                        color: signedIn ? t.accent : t.secondary,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: signedIn
+                          // TODO: 기능 연결 필요 (시안 03_home) - 닉네임 표시. 홈에는 프로필 데이터가 없음
+                          ? Text(
+                              '오늘도 좋은 하루예요',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: titleStyle,
+                            )
+                          : Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Text('로그인하기', style: titleStyle),
+                                    const SizedBox(width: 2),
+                                    RunlineIcon(
+                                      RunlineIcons.chevronRight,
+                                      size: 14,
+                                      strokeWidth: 2.6,
+                                      color: t.tertiary,
+                                    ),
+                                  ],
+                                ),
+                                Text(
+                                  '로그인하면 기록이 안전하게 저장돼요',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(color: t.secondary, fontSize: 13),
+                                ),
+                              ],
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          IconButton(
+            tooltip: '설정',
+            onPressed: onOpenSettings,
+            style: IconButton.styleFrom(
+              backgroundColor: t.grouped,
+              foregroundColor: t.label,
+              fixedSize: const Size.square(44),
+            ),
+            icon: const RunlineIcon(RunlineIcons.sliders, size: 20, strokeWidth: 1.9),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 이번 주 기록이 있을 때: 진행률 카드.
+class _WeeklyGoalProgress extends StatelessWidget {
+  const _WeeklyGoalProgress({
+    required this.distanceKm,
+    required this.goalKm,
+    required this.onTap,
+    required this.onOpenHistory,
   });
 
-  final IconData icon;
+  final double distanceKm;
+  final int goalKm;
+  final VoidCallback onTap;
+  final VoidCallback onOpenHistory;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final ratio = (distanceKm / goalKm).clamp(0.0, 1.0);
+    final percent = (distanceKm / goalKm * 100).round();
+    const tabular = [FontFeature.tabularFigures()];
+    return _GoalSurface(
+      onTap: onTap,
+      semanticsLabel:
+          '이번 주 목표 $goalKm km 중 ${distanceKm.toStringAsFixed(1)} km, $percent% 달성',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text('이번 주 목표', style: TextStyle(color: t.secondary, fontSize: 13)),
+              ),
+              Text(
+                '$percent%',
+                style: TextStyle(
+                  color: t.tint,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: tabular,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              _HistoryLink(onPressed: onOpenHistory),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xxs),
+          Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: distanceKm.toStringAsFixed(1),
+                  style: TextStyle(color: t.label, fontSize: 28, fontWeight: FontWeight.w700),
+                ),
+                TextSpan(
+                  text: ' / $goalKm km',
+                  style: TextStyle(color: t.secondary, fontSize: 15),
+                ),
+              ],
+            ),
+            style: const TextStyle(fontFeatures: tabular),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            child: LinearProgressIndicator(
+              value: ratio,
+              minHeight: 6,
+              color: t.tint,
+              backgroundColor: t.skeleton,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 진행 카드 오른쪽 위 "기록 ›" (기존 러닝 기록 목록으로 이동).
+class _HistoryLink extends StatelessWidget {
+  const _HistoryLink({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Semantics(
+      button: true,
+      label: '러닝 기록',
+      excludeSemantics: true,
+      child: InkWell(
+        key: const Key('home-running-history'),
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                '기록',
+                style: TextStyle(color: t.secondary, fontSize: 13, fontWeight: FontWeight.w600),
+              ),
+              RunlineIcon(RunlineIcons.chevronRight, size: 12, strokeWidth: 2.6, color: t.tertiary),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 이번 주 기록이 없을 때.
+class _WeeklyGoalEmpty extends StatelessWidget {
+  const _WeeklyGoalEmpty({required this.onTap, this.onOpenHistory});
+
+  final VoidCallback onTap;
+
+  /// 지난 기록이 있을 때만 "기록 ›" 링크를 chevron 자리에 표시.
+  final VoidCallback? onOpenHistory;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return _GoalSurface(
+      onTap: onTap,
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: t.card,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Center(child: RunlineIcon(RunlineIcons.flag, size: 22, color: t.tint)),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '이번 주 목표를 정해볼까요?',
+                  style: TextStyle(color: t.label, fontSize: 17, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '목표가 있으면 꾸준히 달리기 쉬워요',
+                  style: TextStyle(color: t.secondary, fontSize: 13),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          if (onOpenHistory case final VoidCallback open)
+            _HistoryLink(onPressed: open)
+          else
+            RunlineIcon(RunlineIcons.chevronRight, size: 16, color: t.tertiary),
+        ],
+      ),
+    );
+  }
+}
+
+class _WeeklyGoalMessage extends StatelessWidget {
+  const _WeeklyGoalMessage({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => _GoalSurface(
+    child: Text(message, style: TextStyle(color: context.tokens.secondary, fontSize: 15)),
+  );
+}
+
+/// 불러오는 중. 정적 스켈레톤(애니메이션 없음).
+class _WeeklyGoalSkeleton extends StatelessWidget {
+  const _WeeklyGoalSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final color = context.tokens.skeleton;
+    Widget bar(double width, double height) => Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(8)),
+    );
+    return _GoalSurface(
+      semanticsLabel: '러닝 기록을 불러오는 중입니다.',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          bar(80, 12),
+          const SizedBox(height: AppSpacing.sm),
+          bar(128, 28),
+          const SizedBox(height: AppSpacing.sm),
+          bar(double.infinity, 6),
+        ],
+      ),
+    );
+  }
+}
+
+class _GoalSurface extends StatelessWidget {
+  const _GoalSurface({required this.child, this.semanticsLabel, this.onTap});
+
+  final Widget child;
+  final String? semanticsLabel;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(AppRadius.card);
+    final surface = Material(
+      color: context.tokens.grouped,
+      borderRadius: radius,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(padding: const EdgeInsets.all(AppSpacing.md), child: child),
+      ),
+    );
+    return semanticsLabel == null
+        ? surface
+        : Semantics(container: true, label: semanticsLabel, child: surface);
+  }
+}
+
+/// 루트를 따라 달린 가장 최근 기록. 시안의 "최근 루트 · 다시 달리기" 카드.
+class _RecentRouteCard extends StatelessWidget {
+  const _RecentRouteCard({
+    required this.record,
+    required this.onOpen,
+    required this.onRunAgain,
+  });
+
+  final RunningRecord record;
+  final VoidCallback onOpen;
+  final VoidCallback onRunAgain;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final route = record.route!;
+    final date = record.startedAt.toLocal();
+    final radius = BorderRadius.circular(AppRadius.md);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 10, 8, 10),
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        border: Border.all(color: t.separator, width: 0.5),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              button: true,
+              label: '최근 루트: ${route.name}, 기록 보기',
+              excludeSemantics: true,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onOpen,
+                child: Row(
+                  children: [
+                    // TODO: 기능 연결 필요 (시안 03_home) - 루트 지도 썸네일. 지금은 아이콘으로 대체
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: t.soft,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Center(
+                        child: RunlineIcon(RunlineIcons.map, size: 22, strokeWidth: 1.8, color: t.tint),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '최근 루트 · ${date.month}월 ${date.day}일',
+                            style: TextStyle(color: t.secondary, fontSize: 13),
+                          ),
+                          Text(
+                            '${route.name} · ${route.distanceKm.toStringAsFixed(1)}km',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: t.label, fontSize: 15, fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          SizedBox(
+            height: 44,
+            child: FilledButton(
+              onPressed: onRunAgain,
+              style: FilledButton.styleFrom(
+                backgroundColor: t.strong,
+                foregroundColor: t.onStrong,
+                minimumSize: const Size(0, 44),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                shape: const StadiumBorder(),
+                textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+              ),
+              child: const Text('다시 달리기'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StartButton extends StatelessWidget {
+  const _StartButton({required this.onPressed});
+
+  static const _diameter = 176.0;
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        boxShadow: [
+          BoxShadow(color: t.accent.withValues(alpha: 0.16), spreadRadius: 12),
+          BoxShadow(
+            color: t.tint.withValues(alpha: 0.25),
+            blurRadius: 32,
+            offset: const Offset(0, 16),
+          ),
+        ],
+      ),
+      child: ElevatedButton(
+        key: const Key('home-start-button'),
+        onPressed: onPressed,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: t.accent,
+          foregroundColor: t.ink,
+          shape: const CircleBorder(),
+          minimumSize: const Size.square(_diameter),
+          fixedSize: const Size.square(_diameter),
+          padding: EdgeInsets.zero,
+          elevation: 0,
+        ),
+        child: const Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'START',
+              style: TextStyle(fontSize: 38, fontWeight: FontWeight.w900, letterSpacing: 1, height: 1),
+            ),
+            SizedBox(height: 6),
+            Text('자유 러닝', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HomeAction extends StatelessWidget {
+  const _HomeAction({required this.icon, required this.label, required this.onPressed});
+
+  final String icon;
   final String label;
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) => ElevatedButton(
-    onPressed: onPressed,
-    style: _circleButtonStyle(72, elevation: 2),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 22),
-          const SizedBox(height: AppSpacing.xxs),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
-          ),
-        ],
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return SizedBox(
+      height: 52,
+      child: TextButton(
+        onPressed: onPressed,
+        style: TextButton.styleFrom(
+          backgroundColor: t.grouped,
+          foregroundColor: t.label,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.button)),
+          textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            RunlineIcon(icon, size: 20, color: t.tint),
+            const SizedBox(width: AppSpacing.xs),
+            Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis)),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

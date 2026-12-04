@@ -129,12 +129,12 @@ class _MainShellState extends State<MainShell> {
     }
   }
 
-  static const _screens = [
-    RouteScreen(),
-    ActivityScreen(),
-    HomeScreen(),
-    ClubScreen(),
-    FeedScreen(),
+  List<Widget> get _screens => [
+    const RouteScreen(),
+    const ActivityScreen(),
+    HomeScreen(signedIn: _hasSession),
+    const ClubScreen(),
+    const FeedScreen(),
   ];
 
   static const _destinations = [

@@ -3,9 +3,47 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:runline/features/home/running_goal_dialog.dart';
 import 'package:runline/features/running/running_screen.dart';
 import 'package:runline/features/running/running_goal.dart';
+import 'package:runline/features/running/history/running_history_repository.dart';
+import 'package:runline/features/running/history/running_record.dart';
+import 'package:runline/features/running/history/running_record_detail_screen.dart';
+import 'package:runline/features/running/running_timer.dart';
 import 'package:runline/main.dart';
 
+import 'running_history_test.dart' show historyFixture;
+
 void main() {
+  testWidgets('empty weekly card hides the history link without any record', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const RunlineApp());
+    await tester.pumpAndSettle();
+
+    expect(find.text('이번 주 목표를 정해볼까요?'), findsOneWidget);
+    expect(find.byKey(const Key('home-running-history')), findsNothing);
+  });
+
+  testWidgets('empty weekly card links to history when older runs exist', (
+    tester,
+  ) async {
+    final repository = await RunningHistory.open();
+    final record = historyFixture(status: RunningStatus.finished).toJson();
+    record['startedAt'] = DateTime.now()
+        .subtract(const Duration(days: 14))
+        .toUtc()
+        .toIso8601String();
+    await repository.save(RunningRecord.fromJson(record));
+
+    await tester.pumpWidget(const RunlineApp());
+    await tester.pumpAndSettle();
+
+    expect(find.text('이번 주 목표를 정해볼까요?'), findsOneWidget);
+    final link = find.byKey(const Key('home-running-history'));
+    expect(link, findsOneWidget);
+    await tester.tap(link);
+    await tester.pumpAndSettle();
+    expect(find.byType(RunningHistoryListScreen), findsOneWidget);
+  });
+
   Future<void> selectType(WidgetTester tester, String label) async {
     await tester.tap(find.text(label));
     await tester.pumpAndSettle();
@@ -22,10 +60,11 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pumpWidget(const RunlineApp());
+      await tester.pumpAndSettle();
 
-      expect(find.text('좋은 아침이에요, 러너!'), findsOneWidget);
+      expect(find.text('로그인하기'), findsOneWidget);
       expect(find.byType(CircleAvatar), findsOneWidget);
-      expect(find.text('러닝 목표'), findsOneWidget);
+      expect(find.text('이번 주 목표를 정해볼까요?'), findsOneWidget);
       expect(tester.getSize(find.byType(NavigationBar)).width, size.width);
       final start = find.byKey(const Key('home-start-button'));
       await tester.ensureVisible(start);
@@ -33,19 +72,19 @@ void main() {
       final startButton = tester.widget<ElevatedButton>(start);
       expect(startButton.onPressed, isNotNull);
       expect(startButton.style?.shape?.resolve({}), isA<CircleBorder>());
-      expect(tester.getSize(start), const Size.square(220));
+      expect(tester.getSize(start), const Size.square(176));
       expect(tester.getCenter(start).dx, closeTo(size.width / 2, 0.1));
 
-      await tester.ensureVisible(find.text('목표 설정'));
+      await tester.ensureVisible(find.text('오늘 목표'));
       await tester.pumpAndSettle();
       expect(find.text('루트 그리기'), findsOneWidget);
-      expect(find.text('목표 설정'), findsOneWidget);
+      expect(find.text('오늘 목표'), findsOneWidget);
       final routeRect = tester.getRect(find.text('루트 그리기'));
-      final goalRect = tester.getRect(find.text('목표 설정'));
+      final goalRect = tester.getRect(find.text('오늘 목표'));
       expect(routeRect.center.dx, lessThan(goalRect.center.dx));
       expect(routeRect.center.dy, closeTo(goalRect.center.dy, 0.1));
       expect(tester.getRect(start).bottom, lessThan(routeRect.top));
-      await tester.tap(find.text('목표 설정'));
+      await tester.tap(find.text('오늘 목표'));
       await tester.pumpAndSettle();
       expect(find.byType(RunningGoalDialog), findsOneWidget);
       expect(find.text('7.00'), findsOneWidget);
@@ -60,7 +99,7 @@ void main() {
       await tester.tap(find.text('취소'));
       await tester.pumpAndSettle();
       expect(find.byType(RunningGoalDialog), findsNothing);
-      expect(find.text('좋은 아침이에요, 러너!'), findsOneWidget);
+      expect(find.text('로그인하기'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
@@ -69,8 +108,9 @@ void main() {
     'cancel discards distance edits and reopens with the default goal',
     (tester) async {
       await tester.pumpWidget(const RunlineApp());
-      await tester.ensureVisible(find.text('목표 설정'));
-      await tester.tap(find.text('목표 설정'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('오늘 목표'));
+      await tester.tap(find.text('오늘 목표'));
       await tester.pumpAndSettle();
       expect(find.text('7.00'), findsOneWidget);
       await tester.tap(find.byTooltip('목표 거리 늘리기'));
@@ -96,7 +136,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(RunningGoalDialog), findsNothing);
       expect(find.byType(RunningScreen), findsNothing);
-      await tester.tap(find.text('목표 설정'));
+      await tester.tap(find.text('오늘 목표'));
       await tester.pumpAndSettle();
       expect(find.text('7.00'), findsOneWidget);
       await tester.tap(find.text('취소'));
@@ -109,8 +149,9 @@ void main() {
     'goal START passes selected distance and direct START stays usable',
     (tester) async {
       await tester.pumpWidget(const RunlineApp());
-      await tester.ensureVisible(find.text('목표 설정'));
-      await tester.tap(find.text('목표 설정'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('오늘 목표'));
+      await tester.tap(find.text('오늘 목표'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('목표 거리 늘리기'));
       await tester.pump();
@@ -155,8 +196,9 @@ void main() {
     'goal types keep drafts and duration controls use five-minute steps',
     (tester) async {
       await tester.pumpWidget(const RunlineApp());
-      await tester.ensureVisible(find.text('목표 설정'));
-      await tester.tap(find.text('목표 설정'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('오늘 목표'));
+      await tester.tap(find.text('오늘 목표'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('목표 거리 늘리기'));
       await tester.pump();
@@ -226,8 +268,9 @@ void main() {
     'duration START passes a Duration goal and displays it in running',
     (tester) async {
       await tester.pumpWidget(const RunlineApp());
-      await tester.ensureVisible(find.text('목표 설정'));
-      await tester.tap(find.text('목표 설정'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('오늘 목표'));
+      await tester.tap(find.text('오늘 목표'));
       await tester.pumpAndSettle();
       await selectType(tester, '시간');
       await tester.tap(find.byTooltip('목표 시간 늘리기'));

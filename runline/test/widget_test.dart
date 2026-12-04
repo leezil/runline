@@ -28,8 +28,8 @@ void main() {
     await tester.pumpWidget(const RunlineApp());
     await tester.pumpAndSettle();
 
-    expect(find.text('좋은 아침이에요, 러너!'), findsOneWidget);
-    expect(find.text('러닝 목표'), findsOneWidget);
+    expect(find.text('로그인하기'), findsOneWidget);
+    expect(find.text('이번 주 목표를 정해볼까요?'), findsOneWidget);
   });
 
   for (final tab in ['피드', '클럽']) {
