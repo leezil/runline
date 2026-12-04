@@ -314,7 +314,7 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
-  test('render layers keep free trails green, route trails purple, and passage green', () {
+  test('render layers keep free trails green, route trails purple, and passage solid blue', () {
     final track = [const LatLng(0, 0), const LatLng(0, .001)];
     final free = runningMapLines(
       route: [],
@@ -334,7 +334,7 @@ void main() {
     expect(route.map((e) => e.color), [
       actualPurple,
       pendingRouteBlue,
-      passageGreen,
+      routeBlue,
     ]);
     expect(route[1].color.a, closeTo(0.4, 0.001));
     expect(route[2].color.a, 1);

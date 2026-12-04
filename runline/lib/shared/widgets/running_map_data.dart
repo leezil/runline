@@ -52,6 +52,6 @@ List<RunningMapLine> runningMapLines({
     for (final part in remaining)
       if (part.length > 1) RunningMapLine(part, pendingRouteBlue, 7),
   for (final part in passed)
-    if (part.length > 1) RunningMapLine(part, passageGreen, 7),
+    if (part.length > 1) RunningMapLine(part, routeBlue, 7),
   if (direction.length > 1) RunningMapLine(direction, directionAmber, 5),
 ];

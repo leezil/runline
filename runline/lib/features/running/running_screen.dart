@@ -291,7 +291,7 @@ class _RunningScreenState extends State<RunningScreen>
           ),
           Text(
             nav != null
-                ? '반투명 파랑: 남은 코스 · 초록: 통과 · 보라: 실제 이동 · 주황 화살표: 진행 방향'
+                ? '반투명 파랑: 남은 코스 · 진한 파랑: 통과 · 보라: 실제 이동 · 주황 화살표: 진행 방향'
                 : '초록: 실제 이동 · 청록 마커: 현재 위치',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodySmall,
