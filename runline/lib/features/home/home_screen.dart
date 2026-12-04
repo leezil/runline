@@ -15,10 +15,13 @@ import 'running_goal_dialog.dart';
 
 /// 홈. 기준 시안: docs/design/RUNLINE_screens/03_home.png
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, this.signedIn = false});
+  const HomeScreen({super.key, this.signedIn = false, this.onLoginRequested});
 
   /// 로그인 여부 (MainShell의 세션 상태).
   final bool signedIn;
+
+  /// 로그아웃 상태에서 상단 프로필을 눌렀을 때 (MainShell이 로그인 시트를 띄움).
+  final VoidCallback? onLoginRequested;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -134,6 +137,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       _HomeHeader(
                         signedIn: widget.signedIn,
                         onOpenSettings: () => _openSettings(context),
+                        onProfile: widget.signedIn
+                            ? () => _openSettings(context)
+                            : widget.onLoginRequested ?? () => _openSettings(context),
                       ),
                       const SizedBox(height: AppSpacing.lg),
                       Text(
@@ -237,10 +243,17 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 class _HomeHeader extends StatelessWidget {
-  const _HomeHeader({required this.signedIn, required this.onOpenSettings});
+  const _HomeHeader({
+    required this.signedIn,
+    required this.onOpenSettings,
+    required this.onProfile,
+  });
 
   final bool signedIn;
   final VoidCallback onOpenSettings;
+
+  /// 로그인: 설정 화면 / 로그아웃: 로그인 시트.
+  final VoidCallback onProfile;
 
   @override
   Widget build(BuildContext context) {
@@ -262,7 +275,7 @@ class _HomeHeader extends StatelessWidget {
               excludeSemantics: true,
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: onOpenSettings,
+                onTap: onProfile,
                 child: Row(
                   children: [
                     CircleAvatar(

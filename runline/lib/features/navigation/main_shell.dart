@@ -4,6 +4,7 @@ import '../../app/runline_tokens.dart';
 import '../activity/activity_screen.dart';
 import '../auth/runline_auth.dart';
 import '../auth/login_screen.dart';
+import '../auth/login_sheet.dart';
 import '../auth/web_test_login.dart';
 import '../club/club_screen.dart';
 import '../feed/feed_screen.dart';
@@ -105,6 +106,8 @@ class _MainShellState extends State<MainShell> {
           _hasSession = false;
           if (_requiresLogin(_currentIndex)) _currentIndex = 2;
         });
+        // TODO: 기능 연결 필요 (시안 01_login_kakao) - 클럽·피드의 "로그인이 필요합니다" 대화상자와
+        // 로그인 화면도 홈과 같은 로그인 시트(showLoginSheet)로 통일하기
         final login = await showLoginRequiredDialog(context);
         if (!mounted || !login) return;
         final success = await Navigator.of(context).push<bool>(
@@ -130,10 +133,22 @@ class _MainShellState extends State<MainShell> {
     }
   }
 
+  /// 홈 상단 "로그인하기" → 로그인 시트. 성공 처리는 클럽·피드 로그인 성공과 같다.
+  Future<void> _openLoginSheet() async {
+    final success = await showLoginSheet(context, authentication: _auth);
+    if (!mounted || !success) return;
+    RunningHistory.notifyRunCompleted();
+    setState(() => _hasSession = true);
+    ScaffoldMessenger.of(context).showSnackBar(
+      // 닉네임은 홈에 없어서 시안의 "OO님," 없이 안내 (TODO 03_home 닉네임과 같은 이유)
+      const SnackBar(content: Text('카카오 계정으로 로그인했어요')),
+    );
+  }
+
   List<Widget> get _screens => [
     const RouteScreen(),
     const ActivityScreen(),
-    HomeScreen(signedIn: _hasSession),
+    HomeScreen(signedIn: _hasSession, onLoginRequested: _openLoginSheet),
     const ClubScreen(),
     const FeedScreen(),
   ];

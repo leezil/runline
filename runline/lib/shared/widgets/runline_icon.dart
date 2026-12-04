@@ -14,6 +14,16 @@ abstract final class RunlineIcons {
   static const person = 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z M4 21c0-4 3.6-7 8-7s8 3 8 7';
 
   /// 홈 상단 설정 버튼 (가로 슬라이더 2줄).
+  static const close = 'M6 6l12 12 M18 6 6 18';
+
+  /// 카카오 말풍선 마크 (채우기용).
+  static const kakaoBubble =
+      'M12 4C7 4 3 7.2 3 11.1c0 2.5 1.6 4.7 4.1 6l-.9 3.4c-.1.3.3.6.6.4l4-2.7c.4 0 .8.1 1.2.1 5 0 9-3.2 9-7.1S17 4 12 4Z';
+
+  /// 시안 SHAPES.heart. 390×300 기준이므로 `viewBox: Size(390, 300)`과 함께 사용.
+  static const heartShape =
+      'M195 236 C120 180 92 140 110 104 C126 72 172 70 195 108 C218 70 264 72 280 104 C298 140 270 180 195 236 Z';
+
   static const sliders =
       'M4 7h9 M17 7h3 M4 17h3 M11 17h9 M15 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z M9 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z';
 }
@@ -27,15 +37,23 @@ class RunlineIcon extends StatelessWidget {
     this.color,
     this.strokeWidth = 2,
     this.semanticLabel,
+    this.viewBox = const Size(24, 24),
+    this.fill = false,
   });
 
   final String data;
   final double? size;
   final Color? color;
 
-  /// 24px 기준 선 굵기 (시안의 `width`).
+  /// [viewBox] 기준 선 굵기 (시안의 `width` / `strokeWidth`).
   final double strokeWidth;
   final String? semanticLabel;
+
+  /// 경로 좌표의 기준 크기. 비율을 유지한 채 가운데 맞춤 (SVG xMidYMid meet).
+  final Size viewBox;
+
+  /// true면 선 대신 면으로 채움.
+  final bool fill;
 
   @override
   Widget build(BuildContext context) {
@@ -45,7 +63,7 @@ class RunlineIcon extends StatelessWidget {
     final icon = SizedBox.square(
       dimension: resolvedSize,
       child: CustomPaint(
-        painter: _SvgStrokePainter(_parse(data), resolvedColor, strokeWidth),
+        painter: _SvgStrokePainter(_parse(data), resolvedColor, strokeWidth, viewBox, fill),
       ),
     );
     return semanticLabel == null
@@ -58,20 +76,29 @@ class RunlineIcon extends StatelessWidget {
 }
 
 class _SvgStrokePainter extends CustomPainter {
-  _SvgStrokePainter(this.path, this.color, this.strokeWidth);
+  _SvgStrokePainter(this.path, this.color, this.strokeWidth, this.viewBox, this.fill);
 
   final Path path;
   final Color color;
   final double strokeWidth;
+  final Size viewBox;
+  final bool fill;
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.scale(size.width / 24, size.height / 24);
+    final scale = (size.width / viewBox.width) < (size.height / viewBox.height)
+        ? size.width / viewBox.width
+        : size.height / viewBox.height;
+    canvas.translate(
+      (size.width - viewBox.width * scale) / 2,
+      (size.height - viewBox.height * scale) / 2,
+    );
+    canvas.scale(scale);
     canvas.drawPath(
       path,
       Paint()
         ..color = color
-        ..style = PaintingStyle.stroke
+        ..style = fill ? PaintingStyle.fill : PaintingStyle.stroke
         ..strokeWidth = strokeWidth
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round,
@@ -80,7 +107,11 @@ class _SvgStrokePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_SvgStrokePainter old) =>
-      old.path != path || old.color != color || old.strokeWidth != strokeWidth;
+      old.path != path ||
+      old.color != color ||
+      old.strokeWidth != strokeWidth ||
+      old.viewBox != viewBox ||
+      old.fill != fill;
 }
 
 /// 시안 아이콘에 쓰이는 SVG path 명령(M L H V C S Q A Z, 상대/절대)만 지원하는 작은 파서.
