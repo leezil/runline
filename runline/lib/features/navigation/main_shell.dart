@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../app/app_colors.dart';
+import '../../app/runline_tokens.dart';
 import '../activity/activity_screen.dart';
 import '../auth/runline_auth.dart';
 import '../auth/login_screen.dart';
@@ -10,6 +10,7 @@ import '../feed/feed_screen.dart';
 import '../home/home_screen.dart';
 import '../route/route_screen.dart';
 import '../running/history/running_history_repository.dart';
+import '../../shared/widgets/runline_icon.dart';
 import 'login_required_dialog.dart';
 
 class MainShell extends StatefulWidget {
@@ -137,54 +138,59 @@ class _MainShellState extends State<MainShell> {
     const FeedScreen(),
   ];
 
-  static const _destinations = [
-    NavigationDestination(
-      icon: Icon(Icons.alt_route_outlined),
-      selectedIcon: Icon(Icons.alt_route),
-      label: '루트',
-    ),
-    NavigationDestination(
-      icon: Icon(Icons.directions_run_outlined),
-      selectedIcon: Icon(Icons.directions_run),
-      label: '활동',
-    ),
-    NavigationDestination(
-      icon: Icon(Icons.home_outlined),
-      selectedIcon: Icon(Icons.home),
-      label: '홈',
-    ),
-    NavigationDestination(
-      icon: Icon(Icons.groups_outlined),
-      selectedIcon: Icon(Icons.groups),
-      label: '클럽',
-    ),
-    NavigationDestination(
-      icon: Icon(Icons.article_outlined),
-      selectedIcon: Icon(Icons.article),
-      label: '피드',
-    ),
+  // 시안 03_home 탭바: 윤곽선 아이콘, 선택 시 굵게 + tint 색 (색은 테마의 navigationBarTheme)
+  static NavigationDestination _destination(String icon, String label) =>
+      NavigationDestination(
+        icon: RunlineIcon(icon, strokeWidth: 1.8),
+        selectedIcon: RunlineIcon(icon, strokeWidth: 2.3),
+        label: label,
+      );
+
+  static final _destinations = [
+    _destination(RunlineIcons.map, '루트'),
+    _destination(RunlineIcons.chart, '활동'),
+    _destination(RunlineIcons.home, '홈'),
+    _destination(RunlineIcons.club, '클럽'),
+    _destination(RunlineIcons.feed, '피드'),
   ];
 
+  /// 상태바 영역까지 이어지는 배경. 리디자인된 탭은 흰 배경(bg), 나머지는 기존 회색(grouped).
+  /// 화면을 리디자인할 때마다 여기에 추가하고, 모두 끝나면 bg 하나로 정리한다.
+  Color _backgroundFor(int index, RunlineTokens t) => switch (index) {
+    2 => t.bg,
+    _ => t.grouped,
+  };
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      bottom: false,
-      child: IndexedStack(
-        index: _currentIndex,
-        children: [
-          for (var index = 0; index < _screens.length; index++)
-            if (!_requiresLogin(index) || _hasSession)
-              _screens[index]
-            else
-              const SizedBox.shrink(),
-        ],
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Scaffold(
+      backgroundColor: _backgroundFor(_currentIndex, t),
+      body: SafeArea(
+        bottom: false,
+        child: IndexedStack(
+          index: _currentIndex,
+          children: [
+            for (var index = 0; index < _screens.length; index++)
+              if (!_requiresLogin(index) || _hasSession)
+                _screens[index]
+              else
+                const SizedBox.shrink(),
+          ],
+        ),
       ),
-    ),
-    bottomNavigationBar: NavigationBar(
-      selectedIndex: _currentIndex,
-      onDestinationSelected: _selectTab,
-      indicatorColor: AppColors.primary.withValues(alpha: 0.12),
-      destinations: _destinations,
-    ),
-  );
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: t.separator, width: 0.5)),
+        ),
+        child: NavigationBar(
+          height: 56,
+          selectedIndex: _currentIndex,
+          onDestinationSelected: _selectTab,
+          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+          destinations: _destinations,
+        ),
+      ),
+    );
+  }
 }

@@ -83,7 +83,9 @@ void main() {
 
     await tester.pumpWidget(const RunlineApp());
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.directions_run_outlined));
+    await tester.tap(
+      find.descendant(of: find.byType(NavigationBar), matching: find.text('활동')),
+    );
     await tester.pumpAndSettle();
     expect(find.text('주'), findsOneWidget);
     await tester.tap(find.text('월'));
