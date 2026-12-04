@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../app/app_spacing.dart';
 import '../../shared/media/runline_api.dart';
-import '../../shared/widgets/app_card.dart';
-import '../../shared/widgets/icon_label_action.dart';
+import '../../app/runline_tokens.dart';
+import '../../shared/widgets/coming_soon.dart';
+import '../../shared/widgets/runline_icon.dart';
 import '../club/club_settings_screen.dart';
 import '../club/club_ui.dart';
 import '../feed/widgets/feed_avatar.dart';
@@ -101,95 +102,261 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return Scaffold(
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          children: [
-            Align(
-              alignment: Alignment.centerRight,
-              child: IconButton(
-                onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.close),
-                tooltip: '닫기',
-              ),
+  Widget _section(String title, List<Widget> rows) {
+    final t = context.tokens;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 24, 4, 10),
+          child: Text(
+            title,
+            style: TextStyle(
+              color: t.label,
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
             ),
-            const SizedBox(height: AppSpacing.md),
-            Center(
-              child: FeedAvatar(
-                name: _profile?['nickname'] as String? ?? '러너',
-                avatarUrl: _profile?['avatarUrl'] as String?,
-                api: _api,
-                radius: 44,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Center(
-              child: Text(
-                _profile?['nickname'] as String? ?? '러너',
-                style: textTheme.headlineMedium,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xxs),
-            if (!_api.session.isSignedIn)
-              const Center(child: Text('로그인 후 프로필을 편집해주세요.')),
-            if (_profileError != null)
-              TextButton(
-                onPressed: _loadProfile,
-                child: Text('$_profileError 다시 시도'),
-              ),
-            const SizedBox(height: AppSpacing.xxl),
-            ListenableBuilder(
-              listenable: _api.session,
-              builder: (context, _) => _api.session.isSignedIn
-                  ? OutlinedButton.icon(
-                      onPressed: _signingOut ? null : _signOut,
-                      icon: const Icon(Icons.logout),
-                      label: Text(_signingOut ? '로그아웃 중...' : '로그아웃'),
-                    )
-                  : const SizedBox.shrink(),
-            ),
-            Text('설정', style: textTheme.titleMedium),
-            const SizedBox(height: AppSpacing.sm),
-            AppCard(
-              child: SizedBox(
-                height: 196,
-                child: GridView.count(
-                  crossAxisCount: 3,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisExtent: 92,
-                  mainAxisSpacing: AppSpacing.sm,
-                  crossAxisSpacing: AppSpacing.xs,
-                  children: [
-                    IconLabelAction(
-                      label: '프로필 편집',
-                      icon: Icons.edit_outlined,
-                      onPressed: _signingOut ? null : _editProfile,
+          ),
+        ),
+        Material(
+          color: t.card,
+          borderRadius: BorderRadius.circular(20),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              for (final (index, row) in rows.indexed) ...[
+                if (index > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 68),
+                    child: Divider(
+                      height: .5,
+                      thickness: .5,
+                      color: t.separator,
                     ),
-                    IconLabelAction(
-                      label: '도전 과제',
-                      icon: Icons.emoji_events_outlined,
-                      onPressed: () {},
-                    ),
-                    IconLabelAction(
-                      label: '개인정보 관리',
-                      icon: Icons.privacy_tip_outlined,
-                      onPressed: () {},
-                    ),
-                    IconLabelAction(
-                      label: '알림 설정',
-                      icon: Icons.notifications_outlined,
-                      onPressed: () {},
-                    ),
-                  ],
+                  ),
+                row,
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _row(
+    String label,
+    String icon, {
+    String? value,
+    VoidCallback? onTap,
+    Color? color,
+  }) {
+    final t = context.tokens;
+    return InkWell(
+      onTap: onTap ?? () => showComingSoon(context),
+      child: SizedBox(
+        height: 60,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: t.soft,
+                  shape: BoxShape.circle,
+                ),
+                child: RunlineIcon(
+                  icon,
+                  size: 20,
+                  color: color ?? t.tint,
+                  strokeWidth: 1.8,
                 ),
               ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(color: color ?? t.label, fontSize: 17),
+                ),
+              ),
+              if (value != null)
+                Text(value, style: TextStyle(color: t.secondary, fontSize: 15)),
+              const SizedBox(width: 6),
+              RunlineIcon(
+                RunlineIcons.chevronRight,
+                size: 16,
+                strokeWidth: 2.2,
+                color: t.tertiary,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final name = _profile?['nickname'] as String? ?? '러너';
+    return Scaffold(
+      backgroundColor: t.grouped,
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: AppLayout.maxContentWidth,
             ),
-          ],
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+              children: [
+                SizedBox(
+                  height: 52,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Text(
+                        '설정',
+                        style: TextStyle(
+                          color: t.label,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: IconButton(
+                          onPressed: () => Navigator.of(context).pop(),
+                          style: IconButton.styleFrom(
+                            backgroundColor: t.fill,
+                            fixedSize: const Size(44, 44),
+                          ),
+                          icon: RunlineIcon(
+                            RunlineIcons.close,
+                            size: 20,
+                            strokeWidth: 2.4,
+                            color: t.label,
+                          ),
+                          tooltip: '닫기',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: t.card,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(3),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(color: t.accent, width: 3),
+                            ),
+                            child: FeedAvatar(
+                              name: name,
+                              avatarUrl: _profile?['avatarUrl'] as String?,
+                              api: _api,
+                              radius: 30,
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Text(
+                              name,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: t.label,
+                                fontSize: 24,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (!_api.session.isSignedIn)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: Text(
+                            '로그인 후 프로필을 편집해주세요.',
+                            style: TextStyle(color: t.secondary, fontSize: 15),
+                          ),
+                        ),
+                      if (_profileError != null)
+                        TextButton(
+                          onPressed: _loadProfile,
+                          child: Text('$_profileError 다시 시도'),
+                        ),
+                      const SizedBox(height: 20),
+                      FilledButton(
+                        onPressed: _signingOut ? null : _editProfile,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: t.accent,
+                          foregroundColor: t.ink,
+                          minimumSize: const Size.fromHeight(48),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          textStyle: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        child: const Text('프로필 편집'),
+                      ),
+                    ],
+                  ),
+                ),
+                // TODO(settings): 그린 루트 수·누적 거리·도전 과제 진행 요약 (시안 23 프로필 카드)
+                _section('내 활동', [_row('도전 과제', RunlineIcons.star)]),
+                _section('앱 설정', [
+                  _row('테마', RunlineIcons.moon, value: '라이트'),
+                  _row('언어', RunlineIcons.feed, value: '한국어'),
+                  _row('알림', RunlineIcons.flag),
+                ]),
+                _section('보안', [_row('개인정보 관리', RunlineIcons.lock)]),
+                ListenableBuilder(
+                  listenable: _api.session,
+                  builder: (context, _) => _api.session.isSignedIn
+                      ? Padding(
+                          padding: const EdgeInsets.only(top: 24),
+                          child: Material(
+                            color: t.card,
+                            borderRadius: BorderRadius.circular(20),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: _signingOut ? null : _signOut,
+                              child: SizedBox(
+                                height: 56,
+                                child: Center(
+                                  child: Text(
+                                    _signingOut ? '로그아웃 중...' : '로그아웃',
+                                    style: TextStyle(
+                                      color: t.red,
+                                      fontSize: 17,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        )
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
