@@ -331,6 +331,13 @@ void main() {
       direction: [],
       routeRun: true,
     );
-    expect(route.map((e) => e.color), [actualPurple, routeBlue, passageGreen]);
+    expect(route.map((e) => e.color), [
+      actualPurple,
+      pendingRouteBlue,
+      passageGreen,
+    ]);
+    expect(route[1].color.a, closeTo(0.4, 0.001));
+    expect(route[2].color.a, 1);
+    expect(route[1].width, route[2].width);
   });
 }

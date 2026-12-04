@@ -302,9 +302,9 @@ class _RunlineMapViewState extends State<RunlineMapView> {
               .toList()
               .toJS,
           strokeColor:
-              '#${line.color.toARGB32().toRadixString(16).substring(2)}',
+              '#${(line.color.toARGB32() & 0xffffff).toRadixString(16).padLeft(6, '0')}',
           strokeWeight: line.width.round(),
-          strokeOpacity: 1,
+          strokeOpacity: line.color.a,
         );
         if (i >= _lines.length) {
           _lines.add(_Polyline(options)..setMap(map));

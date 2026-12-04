@@ -102,6 +102,12 @@ void main() {
         ) as JSString).toDart,
         '#9c27b0,#3d5afe,#16854a',
       );
+      expect(
+        (evaluate(
+          'globalThis.__runlineMapFixture.lines.map(l=>l.opts.strokeOpacity).join(",")',
+        ) as JSString).toDart,
+        '1,0.4,1',
+      );
       final centers = count('globalThis.__runlineMapFixture.centers');
       await tester.pumpWidget(view(position: route.last));
       await tester.pump();
