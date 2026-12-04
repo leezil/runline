@@ -1,10 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:kakao_map_sdk/kakao_map_sdk.dart' show LatLng;
 
-import '../../app/app_colors.dart';
 import '../../app/app_spacing.dart';
-import '../../shared/widgets/app_card.dart';
-import 'route_detail_screen.dart';
+import '../../app/runline_tokens.dart';
+import '../../shared/widgets/app_empty_state.dart';
+import '../../shared/widgets/coming_soon.dart';
+import '../../shared/widgets/route_thumbnail.dart';
+import '../../shared/widgets/runline_icon.dart';
+import '../running/history/running_history_repository.dart';
+import '../running/history/running_record.dart';
+import '../running/running_goal.dart';
 
+/// 내 루트 탭. 기준 시안: docs/design/RUNLINE_screens/13_routes.png
+///
+/// 완료한 러닝 기록을 읽어 보여주기만 한다. 저장(북마크)·필터·비교는 데이터가 없어 준비 중.
 class RouteScreen extends StatefulWidget {
   const RouteScreen({super.key});
 
@@ -12,218 +21,894 @@ class RouteScreen extends StatefulWidget {
   State<RouteScreen> createState() => _RouteScreenState();
 }
 
-class _RouteScreenState extends State<RouteScreen> {
-  DateTime _selectedDate = DateTime.now();
-  String _sortOrder = '최근 저장순';
+enum _RouteSort {
+  latest('최신순'),
+  distance('거리순');
 
-  Future<void> _selectDate() async {
-    final pickedDate = await showDatePicker(
-      context: context,
-      initialDate: _selectedDate,
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2030),
+  const _RouteSort(this.label);
+  final String label;
+}
+
+class _RouteScreenState extends State<RouteScreen> {
+  late Future<List<RunningRecord>> _records;
+  final _query = TextEditingController();
+  _RouteSort _sort = _RouteSort.latest;
+  bool _grid = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+    RunningHistory.completedRuns.addListener(_refresh);
+    _query.addListener(_queryChanged);
+  }
+
+  @override
+  void dispose() {
+    RunningHistory.completedRuns.removeListener(_refresh);
+    _query.dispose();
+    super.dispose();
+  }
+
+  void _load() {
+    _records = RunningHistory.open().then(
+      (repository) => repository.list(finished: true),
     );
-    if (mounted && pickedDate != null) {
-      setState(() => _selectedDate = pickedDate);
-    }
+  }
+
+  void _refresh() => setState(_load);
+
+  void _queryChanged() => setState(() {});
+
+  List<RunningRecord> _visible(List<RunningRecord> records) {
+    final query = _query.text.trim();
+    final visible = [
+      for (final record in records)
+        if (query.isEmpty || recordTitle(record).contains(query)) record,
+    ];
+    visible.sort(
+      (a, b) => switch (_sort) {
+        _RouteSort.latest => b.startedAt.compareTo(a.startedAt),
+        _RouteSort.distance => b.distanceMeters.compareTo(a.distanceMeters),
+      },
+    );
+    return visible;
   }
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
+    final t = context.tokens;
+    return ColoredBox(
+      color: t.bg,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: AppLayout.maxContentWidth,
+          ),
+          child: FutureBuilder<List<RunningRecord>>(
+            future: _records,
+            builder: (context, snapshot) {
+              final loading = snapshot.connectionState != ConnectionState.done;
+              final all = snapshot.data ?? const <RunningRecord>[];
+              final records = _visible(all);
+              return CustomScrollView(
+                slivers: [
+                  SliverToBoxAdapter(child: _header(t)),
+                  SliverToBoxAdapter(child: _summary(t, records)),
+                  if (loading)
+                    const SliverToBoxAdapter(child: SizedBox.shrink())
+                  else if (all.isEmpty)
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Padding(
+                        padding: const EdgeInsets.all(AppSpacing.lg),
+                        child: AppEmptyState(
+                          icon: Icons.map_outlined,
+                          title: '아직 달린 루트가 없어요',
+                          body: '러닝을 마치면 달린 길이 여기에 모여요',
+                        ),
+                      ),
+                    )
+                  else if (records.isEmpty)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.all(AppSpacing.xl),
+                        child: Text(
+                          '"${_query.text.trim()}"에 맞는 루트가 없어요',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: t.secondary, fontSize: 15),
+                        ),
+                      ),
+                    )
+                  else if (_grid)
+                    _gridSliver(records)
+                  else
+                    ..._listSlivers(t, records),
+                  const SliverToBoxAdapter(
+                    child: SizedBox(height: AppSpacing.lg),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
 
-    return ListView(
-      padding: const EdgeInsets.all(AppSpacing.md),
+  Widget _header(RunlineTokens t) => Padding(
+    padding: const EdgeInsets.fromLTRB(
+      AppSpacing.md,
+      AppSpacing.xs,
+      AppSpacing.md,
+      0,
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: AppSpacing.md),
         Row(
           children: [
-            Expanded(child: Text('내 루트', style: textTheme.headlineMedium)),
-            IconButton(
-              onPressed: () {},
-              icon: const Icon(Icons.search),
-              tooltip: '루트 검색',
+            Expanded(
+              child: Text(
+                '내 루트',
+                style: TextStyle(
+                  color: t.label,
+                  fontSize: 34,
+                  fontWeight: FontWeight.w700,
+                  height: 41 / 34,
+                ),
+              ),
+            ),
+            // TODO: 기능 연결 필요 (시안 13_routes) - 루트 비교
+            TextButton(
+              onPressed: () => showComingSoon(context),
+              style: TextButton.styleFrom(
+                foregroundColor: t.tint,
+                textStyle: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              child: const Text('비교'),
             ),
           ],
         ),
         const SizedBox(height: AppSpacing.xs),
-        Text('저장한 러닝 루트와 코스를 확인하세요.', style: textTheme.bodyMedium),
-        const SizedBox(height: AppSpacing.md),
-        Row(
-          children: [
-            Expanded(
-              child: SizedBox(
-                height: 48,
-                child: OutlinedButton.icon(
-                  onPressed: _selectDate,
-                  icon: const Icon(Icons.calendar_today_outlined, size: 18),
-                  label: Text(
-                    '${_selectedDate.year}.${_selectedDate.month.toString().padLeft(2, '0')}.${_selectedDate.day.toString().padLeft(2, '0')}',
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.text,
-                    side: const BorderSide(color: AppColors.border),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
+        SizedBox(
+          height: 44,
+          child: TextField(
+            controller: _query,
+            textInputAction: TextInputAction.search,
+            style: TextStyle(color: t.label, fontSize: 17),
+            decoration: InputDecoration(
+              hintText: '이름으로 검색',
+              hintStyle: TextStyle(color: t.secondary, fontSize: 17),
+              prefixIcon: Padding(
+                padding: const EdgeInsets.only(left: 12, right: 6),
+                child: RunlineIcon(
+                  RunlineIcons.search,
+                  size: 18,
+                  color: t.secondary,
                 ),
               ),
-            ),
-            const SizedBox(width: AppSpacing.xs),
-            Container(
-              height: 48,
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                border: Border.all(color: AppColors.border),
-                borderRadius: BorderRadius.circular(12),
+              prefixIconConstraints: const BoxConstraints(),
+              filled: true,
+              fillColor: t.fill,
+              contentPadding: EdgeInsets.zero,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppRadius.button),
+                borderSide: BorderSide.none,
               ),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<String>(
-                  value: _sortOrder,
-                  icon: const Icon(Icons.keyboard_arrow_down),
-                  items: const [
-                    DropdownMenuItem(value: '최근 저장순', child: Text('최근 저장순')),
-                    DropdownMenuItem(value: '거리순', child: Text('거리순')),
-                    DropdownMenuItem(value: '이름순', child: Text('이름순')),
-                  ],
-                  onChanged: (value) {
-                    if (value != null) setState(() => _sortOrder = value);
-                  },
-                ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppRadius.button),
+                borderSide: BorderSide.none,
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        Text('저장한 루트', style: textTheme.titleMedium),
-        Text('예시 루트 미리보기', style: textTheme.bodySmall),
-        const SizedBox(height: AppSpacing.sm),
-        GridView.count(
-          crossAxisCount: 2,
-          crossAxisSpacing: AppSpacing.sm,
-          mainAxisSpacing: AppSpacing.sm,
-          mainAxisExtent: 230,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          children: const [
-            _RouteItem(
-              title: '한강 여의도 순환 코스',
-              runDate: '2026.09.21',
-              runType: '자유 러닝',
-              color: AppColors.primary,
-              date: '2026.09.21',
-              distance: '5.1km',
-              duration: '32:40',
-              pace: "6'24\"",
-            ),
-            _RouteItem(
-              title: '남산 둘레길 러닝',
-              runDate: '2026.09.16',
-              runType: '그림 러닝',
-              color: Color(0xFF2E9B6C),
-              date: '2026.09.16',
-              distance: '4.2km',
-              duration: '30:18',
-              pace: "7'13\"",
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _RouteItem extends StatelessWidget {
-  const _RouteItem({
-    required this.title,
-    required this.runDate,
-    required this.runType,
-    required this.color,
-    required this.date,
-    required this.distance,
-    required this.duration,
-    required this.pace,
-  });
-
-  final String title;
-  final String runDate;
-  final String runType;
-  final Color color;
-  final String date;
-  final String distance;
-  final String duration;
-  final String pace;
-
-  @override
-  Widget build(BuildContext context) => AppCard(
-    onTap: () => RouteDetailScreen.show(
-      context,
-      title: title,
-      date: date,
-      distance: distance,
-      duration: duration,
-      pace: pace,
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Semantics(
-          label: '$title 지도 미리보기',
-          child: Container(
-            width: double.infinity,
-            height: 100,
-            decoration: BoxDecoration(
-              color: const Color(0xFFE2E5EA),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                const Icon(
-                  Icons.map_outlined,
-                  size: 44,
-                  color: AppColors.subText,
-                ),
-                Positioned(
-                  left: AppSpacing.xs,
-                  top: AppSpacing.xs,
-                  child: Container(
-                    padding: const EdgeInsets.all(AppSpacing.xs),
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(Icons.route_outlined, size: 18, color: color),
-                  ),
-                ),
-                Positioned(
-                  left: 44,
-                  top: 34,
-                  child: Icon(Icons.location_on, size: 24, color: color),
-                ),
-                Positioned(
-                  right: 48,
-                  bottom: 28,
-                  child: Icon(Icons.flag, size: 22, color: color),
-                ),
-              ],
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppRadius.button),
+                borderSide: BorderSide.none,
+              ),
             ),
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
-        Text(
-          title,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: Theme.of(context).textTheme.titleMedium,
+        // TODO: 기능 연결 필요 (시안 13_routes) - 저장됨·종류·거리·기간 필터
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              _FilterChip(
+                label: '저장됨',
+                leading: RunlineIcons.bookmark,
+                onTap: () => showComingSoon(context),
+              ),
+              for (final label in const ['종류', '거리', '기간']) ...[
+                const SizedBox(width: AppSpacing.xs),
+                _FilterChip(
+                  label: label,
+                  trailing: RunlineIcons.chevronDown,
+                  onTap: () => showComingSoon(context),
+                ),
+              ],
+            ],
+          ),
         ),
-        const SizedBox(height: AppSpacing.xxs),
-        Text('$runDate · $runType', maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
-        const SizedBox(height: AppSpacing.xxs),
-        Text(distance, style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: AppSpacing.sm),
       ],
     ),
   );
+
+  Widget _summary(RunlineTokens t, List<RunningRecord> records) {
+    final km =
+        records.fold<double>(0, (sum, r) => sum + r.distanceMeters) / 1000;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: t.separator, width: .5)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          AppSpacing.sm,
+          AppSpacing.md,
+          AppSpacing.xs,
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text.rich(
+                TextSpan(
+                  text: '${records.length}개',
+                  style: TextStyle(
+                    color: t.label,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  children: [
+                    TextSpan(
+                      text: ' · 총 ${km.toStringAsFixed(1)}km',
+                      style: TextStyle(
+                        color: t.secondary,
+                        fontWeight: FontWeight.w400,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            TextButton.icon(
+              key: const Key('route-sort'),
+              onPressed: () => setState(
+                () => _sort = _RouteSort
+                    .values[(_sort.index + 1) % _RouteSort.values.length],
+              ),
+              style: TextButton.styleFrom(
+                foregroundColor: t.tint,
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+                textStyle: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              icon: RunlineIcon(RunlineIcons.sort, size: 16, color: t.tint),
+              label: Text(_sort.label),
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            _ViewToggle(
+              grid: _grid,
+              onChanged: (v) => setState(() => _grid = v),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _listSlivers(RunlineTokens t, List<RunningRecord> records) {
+    // 최신순일 때만 월별로 묶는다. 거리순은 한 목록.
+    if (_sort != _RouteSort.latest) {
+      return [
+        SliverList.list(
+          children: [
+            for (final record in records)
+              _RouteRow(record: record, onTap: () => _open(record)),
+          ],
+        ),
+      ];
+    }
+    final groups = <(int, int), List<RunningRecord>>{};
+    for (final record in records) {
+      final start = record.startedAt.toLocal();
+      groups.putIfAbsent((start.year, start.month), () => []).add(record);
+    }
+    final thisYear = DateTime.now().year;
+    return [
+      for (final MapEntry(key: (year, month), value: items) in groups.entries)
+        SliverList.list(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.md,
+                AppSpacing.md,
+                AppSpacing.xxs,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      year == thisYear ? '$month월' : '$year년 $month월',
+                      style: TextStyle(
+                        color: t.label,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    '${items.length}회 · ${(items.fold<double>(0, (s, r) => s + r.distanceMeters) / 1000).toStringAsFixed(1)}km',
+                    style: TextStyle(
+                      color: t.secondary,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            for (final (index, record) in items.indexed) ...[
+              if (index > 0)
+                Divider(
+                  height: .5,
+                  thickness: .5,
+                  color: t.separator,
+                  indent: AppSpacing.md,
+                ),
+              _RouteRow(record: record, onTap: () => _open(record)),
+            ],
+          ],
+        ),
+    ];
+  }
+
+  Widget _gridSliver(List<RunningRecord> records) => SliverPadding(
+    padding: const EdgeInsets.fromLTRB(
+      AppSpacing.md,
+      AppSpacing.xs,
+      AppSpacing.md,
+      0,
+    ),
+    sliver: SliverGrid.builder(
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        crossAxisSpacing: AppSpacing.sm,
+        mainAxisSpacing: AppSpacing.sm,
+        mainAxisExtent: 220,
+      ),
+      itemCount: records.length,
+      itemBuilder: (context, index) => _RouteTile(
+        record: records[index],
+        onTap: () => _open(records[index]),
+      ),
+    ),
+  );
+
+  void _open(RunningRecord record) => RouteDetailSheet.show(context, record);
+}
+
+/// 기록의 표시 이름: 루트 이름 → 목표 러닝 → 자유 러닝.
+String recordTitle(RunningRecord record) =>
+    record.route?.name ??
+    switch (record.goal) {
+      DistanceGoal(:final distanceKm) =>
+        '목표 ${distanceKm.toStringAsFixed(distanceKm % 1 == 0 ? 0 : 1)}km 러닝',
+      DurationGoal(:final duration) => '목표 ${duration.inMinutes}분 러닝',
+      null => '자유 러닝',
+    };
+
+String _recordKind(RunningRecord record) => record.route != null
+    ? '그림 러닝'
+    : record.goal != null
+    ? '목표 러닝'
+    : '자유 러닝';
+
+String _date(RunningRecord record) {
+  final date = record.startedAt.toLocal();
+  return date.year == DateTime.now().year
+      ? '${date.month}월 ${date.day}일'
+      : '${date.year}년 ${date.month}월 ${date.day}일';
+}
+
+String _duration(Duration duration) {
+  final seconds = duration.inSeconds;
+  final h = seconds ~/ 3600;
+  final m = (seconds % 3600 ~/ 60).toString().padLeft(2, '0');
+  final s = (seconds % 60).toString().padLeft(2, '0');
+  return h > 0 ? '$h:$m:$s' : '$m:$s';
+}
+
+/// 썸네일에 그릴 좌표: 따라 달린 루트가 있으면 루트, 없으면 실제로 달린 GPS 경로.
+List<LatLng> _pathOf(RunningRecord record) {
+  final route = record.route?.coordinates;
+  if (route != null && route.length > 1) return route;
+  return [for (final p in record.points) LatLng(p.latitude, p.longitude)];
+}
+
+class _Thumbnail extends StatelessWidget {
+  const _Thumbnail({
+    required this.record,
+    required this.radius,
+    this.strokeWidth = 3,
+  });
+
+  final RunningRecord record;
+  final double radius;
+  final double strokeWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          RouteThumbnail(
+            coordinates: _pathOf(record),
+            background: t.mapBg,
+            line: t.accent,
+            outline: t.tint,
+            strokeWidth: strokeWidth,
+          ),
+          if (record.route != null)
+            Positioned(
+              left: 6,
+              bottom: 6,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                decoration: BoxDecoration(
+                  color: t.accent,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                ),
+                child: Text(
+                  '그림',
+                  style: TextStyle(
+                    color: t.ink,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RouteRow extends StatelessWidget {
+  const _RouteRow({required this.record, required this.onTap});
+
+  final RunningRecord record;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final dot = TextSpan(
+      text: ' · ',
+      style: TextStyle(color: t.tertiary),
+    );
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.sm,
+        ),
+        child: Row(
+          children: [
+            SizedBox.square(
+              dimension: 60,
+              child: _Thumbnail(record: record, radius: 12),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    recordTitle(record),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: t.label,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text.rich(
+                    TextSpan(
+                      style: TextStyle(
+                        color: t.label,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                      children: [
+                        TextSpan(
+                          text:
+                              '${(record.distanceMeters / 1000).toStringAsFixed(1)}km',
+                        ),
+                        dot,
+                        TextSpan(text: _duration(record.activeTime)),
+                        dot,
+                        TextSpan(text: record.averagePace),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  // TODO: 데이터 연결 필요 (시안 13_routes) - 출발 장소 이름
+                  Text(
+                    _date(record),
+                    style: TextStyle(color: t.secondary, fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
+            // TODO: 기능 연결 필요 (시안 13_routes) - 루트 저장(북마크). 저장 데이터가 없어 숨김
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RouteTile extends StatelessWidget {
+  const _RouteTile({required this.record, required this.onTap});
+
+  final RunningRecord record;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: _Thumbnail(record: record, radius: AppRadius.md),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            recordTitle(record),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: t.label,
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          Text(
+            '${(record.distanceMeters / 1000).toStringAsFixed(1)}km · ${_date(record)}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: t.secondary, fontSize: 13),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FilterChip extends StatelessWidget {
+  const _FilterChip({
+    required this.label,
+    required this.onTap,
+    this.leading,
+    this.trailing,
+  });
+
+  final String label;
+  final VoidCallback onTap;
+  final String? leading;
+  final String? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return OutlinedButton(
+      onPressed: onTap,
+      style: OutlinedButton.styleFrom(
+        foregroundColor: t.label,
+        minimumSize: const Size(0, 36),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+        side: BorderSide(color: t.separator),
+        shape: const StadiumBorder(),
+        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (leading != null) ...[
+            RunlineIcon(leading!, size: 15, color: t.label),
+            const SizedBox(width: 4),
+          ],
+          Text(label),
+          if (trailing != null) ...[
+            const SizedBox(width: 4),
+            RunlineIcon(trailing!, size: 14, color: t.label),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ViewToggle extends StatelessWidget {
+  const _ViewToggle({required this.grid, required this.onChanged});
+
+  final bool grid;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    Widget option(bool value, String icon, String tooltip) {
+      final selected = grid == value;
+      return Tooltip(
+        message: tooltip,
+        child: Semantics(
+          selected: selected,
+          button: true,
+          child: InkWell(
+            onTap: () => onChanged(value),
+            borderRadius: BorderRadius.circular(AppRadius.xs),
+            child: Container(
+              width: 44,
+              height: 36,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: selected ? t.segment : Colors.transparent,
+                borderRadius: BorderRadius.circular(AppRadius.xs),
+                boxShadow: selected
+                    ? const [
+                        BoxShadow(
+                          color: Color(0x1F000000),
+                          blurRadius: 8,
+                          offset: Offset(0, 3),
+                        ),
+                      ]
+                    : null,
+              ),
+              child: RunlineIcon(
+                icon,
+                size: 18,
+                color: selected ? t.label : t.secondary,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: t.fill,
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          option(false, RunlineIcons.list, '목록으로 보기'),
+          option(true, RunlineIcons.grid, '격자로 보기'),
+        ],
+      ),
+    );
+  }
+}
+
+/// 루트 상세 시트. 기준 시안: docs/design/RUNLINE_screens/14_route_detail.png
+class RouteDetailSheet extends StatelessWidget {
+  const RouteDetailSheet({super.key, required this.record});
+
+  final RunningRecord record;
+
+  static Future<void> show(BuildContext context, RunningRecord record) =>
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        backgroundColor: context.tokens.bg,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(AppRadius.sheet),
+          ),
+        ),
+        builder: (_) => RouteDetailSheet(record: record),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(20, 0, 20, bottom + AppSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(height: 6),
+          Center(
+            child: Container(
+              width: 36,
+              height: 5,
+              decoration: BoxDecoration(
+                color: t.tertiary,
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      recordTitle(record),
+                      style: TextStyle(
+                        color: t.label,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    // TODO: 데이터 연결 필요 (시안 14_route_detail) - 출발 장소 이름
+                    Text(
+                      '${_date(record)} · ${_recordKind(record)}',
+                      style: TextStyle(color: t.secondary, fontSize: 15),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: '닫기',
+                onPressed: () => Navigator.of(context).pop(),
+                style: IconButton.styleFrom(
+                  backgroundColor: t.fill,
+                  fixedSize: const Size.square(30),
+                  minimumSize: const Size.square(30),
+                  padding: EdgeInsets.zero,
+                ),
+                icon: RunlineIcon(
+                  RunlineIcons.close,
+                  size: 14,
+                  strokeWidth: 2.6,
+                  color: t.secondary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          SizedBox(
+            height: 200,
+            child: Semantics(
+              label: '${recordTitle(record)} 경로',
+              child: _Thumbnail(
+                record: record,
+                radius: AppRadius.card,
+                strokeWidth: 5,
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+            decoration: BoxDecoration(
+              color: t.grouped,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+            ),
+            child: IntrinsicHeight(
+              child: Row(
+                children: [
+                  _DetailStat(
+                    label: '거리',
+                    value:
+                        '${(record.distanceMeters / 1000).toStringAsFixed(1)}km',
+                  ),
+                  VerticalDivider(width: 1, color: t.separator),
+                  _DetailStat(label: '시간', value: _duration(record.activeTime)),
+                  VerticalDivider(width: 1, color: t.separator),
+                  _DetailStat(label: '평균 페이스', value: record.averagePace),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          // TODO: 기능 연결 필요 (시안 14_route_detail) - 이 루트로 다시 달리기
+          FilledButton(
+            onPressed: () => showComingSoon(context),
+            child: const Text('이 루트로 다시 달리기'),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          // TODO: 기능 연결 필요 (시안 14_route_detail) - 저장·기록 비교·공유
+          Row(
+            children: [
+              for (final (index, (icon, label)) in [
+                (RunlineIcons.bookmark, '저장'),
+                (RunlineIcons.chart, '기록 비교'),
+                (RunlineIcons.share, '공유'),
+              ].indexed) ...[
+                if (index > 0) const SizedBox(width: AppSpacing.xs),
+                Expanded(
+                  child: TextButton(
+                    onPressed: () => showComingSoon(context),
+                    style: TextButton.styleFrom(
+                      backgroundColor: t.grouped,
+                      foregroundColor: t.label,
+                      minimumSize: const Size(0, 56),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppRadius.button),
+                      ),
+                      textStyle: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        RunlineIcon(icon, size: 20, color: t.label),
+                        const SizedBox(height: 2),
+                        Text(label),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DetailStat extends StatelessWidget {
+  const _DetailStat({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Expanded(
+      child: Column(
+        children: [
+          Text(label, style: TextStyle(color: t.secondary, fontSize: 13)),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              style: TextStyle(
+                color: t.label,
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
