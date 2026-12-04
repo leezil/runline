@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/app_fonts.dart';
 import '../../app/app_spacing.dart';
 import '../../app/app_theme.dart';
 import '../../app/runline_tokens.dart';
@@ -781,6 +782,7 @@ class _StartButton extends StatelessWidget {
             Text(
               'START',
               style: TextStyle(
+                fontFamily: AppFonts.display,
                 fontSize: 38,
                 fontWeight: FontWeight.w900,
                 letterSpacing: 1,
