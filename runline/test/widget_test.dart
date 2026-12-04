@@ -18,8 +18,7 @@ import 'running_history_test.dart' show historyFixture;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:runline/main.dart';
-import 'package:runline/shared/widgets/app_button.dart';
-import 'package:runline/shared/widgets/app_chip.dart';
+import 'package:runline/shared/widgets/app_segmented.dart';
 
 void main() {
   FlutterSecureStorage.setMockInitialValues({});
@@ -87,8 +86,10 @@ void main() {
       find.descendant(of: find.byType(NavigationBar), matching: find.text('활동')),
     );
     await tester.pumpAndSettle();
-    expect(find.text('주'), findsOneWidget);
-    await tester.tap(find.text('월'));
+    // 기간 선택 (시안 15: 주/월/년 세그먼트, 기본 월)
+    final segments = find.byWidgetPredicate((w) => w is AppSegmented);
+    expect(find.descendant(of: segments, matching: find.text('주')), findsOneWidget);
+    await tester.tap(find.descendant(of: segments, matching: find.text('월')));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('자유 러닝'),

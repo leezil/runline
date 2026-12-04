@@ -173,7 +173,7 @@ class _MainShellState extends State<MainShell> {
   /// 상태바 영역까지 이어지는 배경. 리디자인된 탭은 흰 배경(bg), 나머지는 기존 회색(grouped).
   /// 화면을 리디자인할 때마다 여기에 추가하고, 모두 끝나면 bg 하나로 정리한다.
   Color _backgroundFor(int index, RunlineTokens t) => switch (index) {
-    0 || 2 => t.bg,
+    0 || 1 || 2 => t.bg,
     _ => t.grouped,
   };
 
