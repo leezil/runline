@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/app_spacing.dart';
+import '../../app/app_theme.dart';
 import '../../app/runline_tokens.dart';
 import '../../shared/widgets/coming_soon.dart';
 import '../../shared/widgets/runline_icon.dart';
@@ -29,6 +30,10 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   static const _weeklyGoalKm = 20;
+
+  /// START 영역(위 여백 32 + START 176 + 아래 여백 24 + 남는 공간)의 최대 높이.
+  /// 393×852에서는 남는 공간이 이보다 작아 시안 위치 그대로이고, 더 긴 창에서만 상한이 걸린다.
+  static const _maxStartAreaHeight = 340.0;
   late Future<double> _weeklyDistance;
   late Future<bool> _hasAnyRecord;
   late Future<RunningRecord?> _recentRouteRecord;
@@ -95,16 +100,16 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _openSettings(BuildContext context) => Navigator.of(context).push<void>(
-    MaterialPageRoute(builder: (_) => const SettingsScreen()),
-  );
+  void _openSettings(BuildContext context) => Navigator.of(context)
+      .push<void>(MaterialPageRoute(builder: (_) => const SettingsScreen()));
 
-  void _openRouteDrawing(BuildContext context) => Navigator.of(context).push<void>(
-    MaterialPageRoute(
-      settings: const RouteSettings(name: RouteDrawingScreen.routeName),
-      builder: (_) => const RouteDrawingScreen(),
-    ),
-  );
+  void _openRouteDrawing(BuildContext context) =>
+      Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          settings: const RouteSettings(name: RouteDrawingScreen.routeName),
+          builder: (_) => const RouteDrawingScreen(),
+        ),
+      );
 
   void _openHistory(BuildContext context) => Navigator.of(context).push<void>(
     MaterialPageRoute(builder: (_) => const RunningHistoryListScreen()),
@@ -128,7 +133,9 @@ class _HomeScreenState extends State<HomeScreen> {
             hasScrollBody: false,
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 600),
+                constraints: const BoxConstraints(
+                  maxWidth: AppLayout.maxContentWidth,
+                ),
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, AppSpacing.md),
                   child: Column(
@@ -139,7 +146,8 @@ class _HomeScreenState extends State<HomeScreen> {
                         onOpenSettings: () => _openSettings(context),
                         onProfile: widget.signedIn
                             ? () => _openSettings(context)
-                            : widget.onLoginRequested ?? () => _openSettings(context),
+                            : widget.onLoginRequested ??
+                                  () => _openSettings(context),
                       ),
                       const SizedBox(height: AppSpacing.lg),
                       Text(
@@ -156,9 +164,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       FutureBuilder<double>(
                         future: _weeklyDistance,
                         builder: (context, snapshot) => switch (snapshot) {
-                          AsyncSnapshot(hasError: true) => const _WeeklyGoalMessage(
-                            message: '러닝 기록을 불러오지 못했습니다.',
-                          ),
+                          AsyncSnapshot(hasError: true) =>
+                            const _WeeklyGoalMessage(
+                              message: '러닝 기록을 불러오지 못했습니다.',
+                            ),
                           AsyncSnapshot(:final double data) when data > 0 =>
                             _WeeklyGoalProgress(
                               distanceKm: data,
@@ -197,15 +206,27 @@ class _HomeScreenState extends State<HomeScreen> {
                           );
                         },
                       ),
-                      // 핵심 액션은 엄지 영역(화면 하단)으로 내림
-                      Expanded(
-                        child: Align(
-                          alignment: Alignment.bottomCenter,
-                          child: Padding(
-                            padding: const EdgeInsets.only(top: AppSpacing.xl, bottom: AppSpacing.lg),
-                            child: _StartButton(
-                              onPressed: () => Navigator.of(context).push<void>(
-                                MaterialPageRoute(builder: (_) => const RunningScreen()),
+                      // 핵심 액션은 엄지 영역(화면 하단)으로 내리되, 세로로 긴 창에서
+                      // 카드와 START 사이가 너무 벌어지지 않도록 영역 높이에 상한을 둔다.
+                      Flexible(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            maxHeight: _maxStartAreaHeight,
+                          ),
+                          child: Align(
+                            alignment: Alignment.bottomCenter,
+                            child: Padding(
+                              padding: const EdgeInsets.only(
+                                top: AppSpacing.xl,
+                                bottom: AppSpacing.lg,
+                              ),
+                              child: _StartButton(
+                                onPressed: () => Navigator.of(context)
+                                    .push<void>(
+                                      MaterialPageRoute(
+                                        builder: (_) => const RunningScreen(),
+                                      ),
+                                    ),
                               ),
                             ),
                           ),
@@ -317,7 +338,10 @@ class _HomeHeader extends StatelessWidget {
                                   '로그인하면 기록이 안전하게 저장돼요',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(color: t.secondary, fontSize: 13),
+                                  style: TextStyle(
+                                    color: t.secondary,
+                                    fontSize: 13,
+                                  ),
                                 ),
                               ],
                             ),
@@ -336,7 +360,11 @@ class _HomeHeader extends StatelessWidget {
               foregroundColor: t.label,
               fixedSize: const Size.square(44),
             ),
-            icon: const RunlineIcon(RunlineIcons.sliders, size: 20, strokeWidth: 1.9),
+            icon: const RunlineIcon(
+              RunlineIcons.sliders,
+              size: 20,
+              strokeWidth: 1.9,
+            ),
           ),
         ],
       ),
@@ -374,7 +402,10 @@ class _WeeklyGoalProgress extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text('이번 주 목표', style: TextStyle(color: t.secondary, fontSize: 13)),
+                child: Text(
+                  '이번 주 목표',
+                  style: TextStyle(color: t.secondary, fontSize: 13),
+                ),
               ),
               Text(
                 '$percent%',
@@ -395,7 +426,11 @@ class _WeeklyGoalProgress extends StatelessWidget {
               children: [
                 TextSpan(
                   text: distanceKm.toStringAsFixed(1),
-                  style: TextStyle(color: t.label, fontSize: 28, fontWeight: FontWeight.w700),
+                  style: TextStyle(
+                    color: t.label,
+                    fontSize: 28,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 TextSpan(
                   text: ' / $goalKm km',
@@ -445,9 +480,18 @@ class _HistoryLink extends StatelessWidget {
             children: [
               Text(
                 '기록',
-                style: TextStyle(color: t.secondary, fontSize: 13, fontWeight: FontWeight.w600),
+                style: TextStyle(
+                  color: t.secondary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-              RunlineIcon(RunlineIcons.chevronRight, size: 12, strokeWidth: 2.6, color: t.tertiary),
+              RunlineIcon(
+                RunlineIcons.chevronRight,
+                size: 12,
+                strokeWidth: 2.6,
+                color: t.tertiary,
+              ),
             ],
           ),
         ),
@@ -479,7 +523,9 @@ class _WeeklyGoalEmpty extends StatelessWidget {
               color: t.card,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Center(child: RunlineIcon(RunlineIcons.flag, size: 22, color: t.tint)),
+            child: Center(
+              child: RunlineIcon(RunlineIcons.flag, size: 22, color: t.tint),
+            ),
           ),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
@@ -488,7 +534,11 @@ class _WeeklyGoalEmpty extends StatelessWidget {
               children: [
                 Text(
                   '이번 주 목표를 정해볼까요?',
-                  style: TextStyle(color: t.label, fontSize: 17, fontWeight: FontWeight.w600),
+                  style: TextStyle(
+                    color: t.label,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -516,7 +566,10 @@ class _WeeklyGoalMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _GoalSurface(
-    child: Text(message, style: TextStyle(color: context.tokens.secondary, fontSize: 15)),
+    child: Text(
+      message,
+      style: TextStyle(color: context.tokens.secondary, fontSize: 15),
+    ),
   );
 }
 
@@ -530,7 +583,10 @@ class _WeeklyGoalSkeleton extends StatelessWidget {
     Widget bar(double width, double height) => Container(
       width: width,
       height: height,
-      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(8)),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(8),
+      ),
     );
     return _GoalSurface(
       semanticsLabel: '러닝 기록을 불러오는 중입니다.',
@@ -564,7 +620,10 @@ class _GoalSurface extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        child: Padding(padding: const EdgeInsets.all(AppSpacing.md), child: child),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: child,
+        ),
       ),
     );
     return semanticsLabel == null
@@ -618,7 +677,12 @@ class _RecentRouteCard extends StatelessWidget {
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Center(
-                        child: RunlineIcon(RunlineIcons.map, size: 22, strokeWidth: 1.8, color: t.tint),
+                        child: RunlineIcon(
+                          RunlineIcons.map,
+                          size: 22,
+                          strokeWidth: 1.8,
+                          color: t.tint,
+                        ),
                       ),
                     ),
                     const SizedBox(width: AppSpacing.sm),
@@ -634,7 +698,11 @@ class _RecentRouteCard extends StatelessWidget {
                             '${route.name} · ${route.distanceKm.toStringAsFixed(1)}km',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: t.label, fontSize: 15, fontWeight: FontWeight.w600),
+                            style: TextStyle(
+                              color: t.label,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ],
                       ),
@@ -655,7 +723,10 @@ class _RecentRouteCard extends StatelessWidget {
                 minimumSize: const Size(0, 44),
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 shape: const StadiumBorder(),
-                textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                textStyle: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
               child: const Text('다시 달리기'),
             ),
@@ -691,24 +762,36 @@ class _StartButton extends StatelessWidget {
       child: ElevatedButton(
         key: const Key('home-start-button'),
         onPressed: onPressed,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: t.accent,
-          foregroundColor: t.ink,
-          shape: const CircleBorder(),
-          minimumSize: const Size.square(_diameter),
-          fixedSize: const Size.square(_diameter),
-          padding: EdgeInsets.zero,
-          elevation: 0,
-        ),
+        style:
+            ElevatedButton.styleFrom(
+              backgroundColor: t.accent,
+              foregroundColor: t.ink,
+              shape: const CircleBorder(),
+              minimumSize: const Size.square(_diameter),
+              fixedSize: const Size.square(_diameter),
+              padding: EdgeInsets.zero,
+            ).copyWith(
+              overlayColor: AppTheme.accentOverlay,
+              elevation: AppTheme.flatElevation,
+              shadowColor: const WidgetStatePropertyAll(Colors.transparent),
+            ),
         child: const Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
               'START',
-              style: TextStyle(fontSize: 38, fontWeight: FontWeight.w900, letterSpacing: 1, height: 1),
+              style: TextStyle(
+                fontSize: 38,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 1,
+                height: 1,
+              ),
             ),
             SizedBox(height: 6),
-            Text('자유 러닝', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+            Text(
+              '자유 러닝',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+            ),
           ],
         ),
       ),
@@ -717,7 +800,11 @@ class _StartButton extends StatelessWidget {
 }
 
 class _HomeAction extends StatelessWidget {
-  const _HomeAction({required this.icon, required this.label, required this.onPressed});
+  const _HomeAction({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+  });
 
   final String icon;
   final String label;
@@ -734,7 +821,9 @@ class _HomeAction extends StatelessWidget {
           backgroundColor: t.grouped,
           foregroundColor: t.label,
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.button)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.button),
+          ),
           textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
         ),
         child: Row(
@@ -742,7 +831,9 @@ class _HomeAction extends StatelessWidget {
           children: [
             RunlineIcon(icon, size: 20, color: t.tint),
             const SizedBox(width: AppSpacing.xs),
-            Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis)),
+            Flexible(
+              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
           ],
         ),
       ),

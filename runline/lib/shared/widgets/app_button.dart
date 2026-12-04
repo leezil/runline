@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/app_spacing.dart';
+import '../../app/app_theme.dart';
 import '../../app/runline_tokens.dart';
 
 enum AppButtonVariant { primary, outlined, text, danger }
@@ -53,7 +54,10 @@ class AppButton extends StatelessWidget {
         ? SizedBox(
             width: 20,
             height: 20,
-            child: CircularProgressIndicator(strokeWidth: 2, color: foregroundColor),
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: foregroundColor,
+            ),
           )
         : icon == null
         ? Text(label)
@@ -76,7 +80,7 @@ class AppButton extends StatelessWidget {
           disabledForegroundColor: t.tertiary,
           textStyle: textStyle,
           shape: shape,
-        ),
+        ).copyWith(overlayColor: AppTheme.accentOverlay),
         child: child,
       ),
       AppButtonVariant.outlined => OutlinedButton(
@@ -115,6 +119,8 @@ class AppButton extends StatelessWidget {
     };
 
     final constrainedButton = SizedBox(height: _height, child: button);
-    return expand ? SizedBox(width: double.infinity, child: constrainedButton) : constrainedButton;
+    return expand
+        ? SizedBox(width: double.infinity, child: constrainedButton)
+        : constrainedButton;
   }
 }

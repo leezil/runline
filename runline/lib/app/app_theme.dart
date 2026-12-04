@@ -11,6 +11,17 @@ abstract final class AppTheme {
   static final light = _build(RunlineTokens.light, Brightness.light);
   static final dark = _build(RunlineTokens.dark, Brightness.dark);
 
+  /// 핑크(accent) 채움 버튼의 덧칠 색. Material 기본값은 글자색(ink)을 hover 8%·focus 10%
+  /// 덧칠해 핑크가 보라빛으로 보이므로, hover·focus는 덧칠하지 않고 누를 때만 살짝 밝게 한다.
+  static final accentOverlay = WidgetStateProperty.resolveWith<Color?>(
+    (states) => states.contains(WidgetState.pressed)
+        ? Colors.white.withValues(alpha: .24)
+        : Colors.transparent,
+  );
+
+  /// 상태와 관계없이 그림자 없음 (styleFrom의 elevation은 hover +2, press +6이 붙음).
+  static const flatElevation = WidgetStatePropertyAll<double>(0);
+
   /// 시안 FONT 스택 중 기기에 있는 것을 순서대로 사용.
   static const _fontFallback = [
     'SF Pro Text',
@@ -23,47 +34,83 @@ abstract final class AppTheme {
     final isLight = brightness == Brightness.light;
     final onTint = isLight ? Colors.white : Colors.black;
 
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: t.accent,
-      brightness: brightness,
-    ).copyWith(
-      primary: t.tint,
-      onPrimary: onTint,
-      primaryContainer: t.soft,
-      onPrimaryContainer: t.tint,
-      secondary: t.strong,
-      onSecondary: t.onStrong,
-      tertiary: t.accent,
-      onTertiary: t.ink,
-      surface: t.card,
-      onSurface: t.label,
-      onSurfaceVariant: t.secondary,
-      surfaceContainerLowest: t.card,
-      surfaceContainerLow: t.card,
-      surfaceContainer: t.grouped,
-      surfaceContainerHigh: t.grouped,
-      surfaceContainerHighest: t.grouped,
-      outline: t.separator,
-      outlineVariant: t.separator,
-      error: t.red,
-      onError: Colors.white,
-      surfaceTint: Colors.transparent,
-    );
+    final colorScheme =
+        ColorScheme.fromSeed(
+          seedColor: t.accent,
+          brightness: brightness,
+        ).copyWith(
+          primary: t.tint,
+          onPrimary: onTint,
+          primaryContainer: t.soft,
+          onPrimaryContainer: t.tint,
+          secondary: t.strong,
+          onSecondary: t.onStrong,
+          tertiary: t.accent,
+          onTertiary: t.ink,
+          surface: t.card,
+          onSurface: t.label,
+          onSurfaceVariant: t.secondary,
+          surfaceContainerLowest: t.card,
+          surfaceContainerLow: t.card,
+          surfaceContainer: t.grouped,
+          surfaceContainerHigh: t.grouped,
+          surfaceContainerHighest: t.grouped,
+          outline: t.separator,
+          outlineVariant: t.separator,
+          error: t.red,
+          onError: Colors.white,
+          surfaceTint: Colors.transparent,
+        );
 
     // iOS 텍스트 스타일 기준 (Large Title 34 / Headline 17 / Body 17 / Subhead 15 / Footnote 13)
     final textTheme = TextTheme(
-      headlineLarge: TextStyle(color: t.label, fontSize: 34, fontWeight: FontWeight.w700, letterSpacing: -0.4, height: 41 / 34),
-      headlineMedium: TextStyle(color: t.label, fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: -0.3),
-      headlineSmall: TextStyle(color: t.label, fontSize: 20, fontWeight: FontWeight.w600),
-      titleLarge: TextStyle(color: t.label, fontSize: 20, fontWeight: FontWeight.w600),
-      titleMedium: TextStyle(color: t.label, fontSize: 17, fontWeight: FontWeight.w600),
-      titleSmall: TextStyle(color: t.label, fontSize: 15, fontWeight: FontWeight.w600),
+      headlineLarge: TextStyle(
+        color: t.label,
+        fontSize: 34,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.4,
+        height: 41 / 34,
+      ),
+      headlineMedium: TextStyle(
+        color: t.label,
+        fontSize: 24,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.3,
+      ),
+      headlineSmall: TextStyle(
+        color: t.label,
+        fontSize: 20,
+        fontWeight: FontWeight.w600,
+      ),
+      titleLarge: TextStyle(
+        color: t.label,
+        fontSize: 20,
+        fontWeight: FontWeight.w600,
+      ),
+      titleMedium: TextStyle(
+        color: t.label,
+        fontSize: 17,
+        fontWeight: FontWeight.w600,
+      ),
+      titleSmall: TextStyle(
+        color: t.label,
+        fontSize: 15,
+        fontWeight: FontWeight.w600,
+      ),
       bodyLarge: TextStyle(color: t.label, fontSize: 17),
       bodyMedium: TextStyle(color: t.label, fontSize: 15),
       bodySmall: TextStyle(color: t.secondary, fontSize: 13),
       labelLarge: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
-      labelMedium: TextStyle(color: t.secondary, fontSize: 13, fontWeight: FontWeight.w500),
-      labelSmall: TextStyle(color: t.secondary, fontSize: 11, fontWeight: FontWeight.w500),
+      labelMedium: TextStyle(
+        color: t.secondary,
+        fontSize: 13,
+        fontWeight: FontWeight.w500,
+      ),
+      labelSmall: TextStyle(
+        color: t.secondary,
+        fontSize: 11,
+        fontWeight: FontWeight.w500,
+      ),
     ).apply(fontFamilyFallback: _fontFallback);
 
     final buttonShape = RoundedRectangleBorder(
@@ -99,14 +146,18 @@ abstract final class AppTheme {
         iconTheme: WidgetStateProperty.resolveWith(
           (states) => IconThemeData(
             size: 25,
-            color: states.contains(WidgetState.selected) ? t.tint : t.tabInactive,
+            color: states.contains(WidgetState.selected)
+                ? t.tint
+                : t.tabInactive,
           ),
         ),
         labelTextStyle: WidgetStateProperty.resolveWith(
           (states) => TextStyle(
             fontSize: 10,
             fontWeight: FontWeight.w500,
-            color: states.contains(WidgetState.selected) ? t.tint : t.tabInactive,
+            color: states.contains(WidgetState.selected)
+                ? t.tint
+                : t.tabInactive,
           ),
         ),
       ),
@@ -119,7 +170,7 @@ abstract final class AppTheme {
           minimumSize: const Size(64, 50),
           shape: buttonShape,
           textStyle: buttonText,
-        ),
+        ).copyWith(overlayColor: accentOverlay, elevation: flatElevation),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
@@ -127,11 +178,10 @@ abstract final class AppTheme {
           foregroundColor: t.ink,
           disabledBackgroundColor: t.fill,
           disabledForegroundColor: t.tertiary,
-          elevation: 0,
           minimumSize: const Size(64, 50),
           shape: buttonShape,
           textStyle: buttonText,
-        ),
+        ).copyWith(overlayColor: accentOverlay, elevation: flatElevation),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
@@ -155,7 +205,8 @@ abstract final class AppTheme {
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected) ? t.ink : Colors.white,
+          (states) =>
+              states.contains(WidgetState.selected) ? t.ink : Colors.white,
         ),
         trackColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected) ? t.accent : t.fill,
@@ -187,7 +238,9 @@ abstract final class AppTheme {
         dragHandleColor: t.tertiary,
         dragHandleSize: const Size(36, 5),
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.sheet)),
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(AppRadius.sheet),
+          ),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
@@ -211,7 +264,11 @@ abstract final class AppTheme {
           borderSide: BorderSide(color: t.tint, width: 1.5),
         ),
       ),
-      dividerTheme: DividerThemeData(color: t.separator, thickness: 0.5, space: 0.5),
+      dividerTheme: DividerThemeData(
+        color: t.separator,
+        thickness: 0.5,
+        space: 0.5,
+      ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: const Color(0xEB111113), // rgba(17,17,19,0.92)

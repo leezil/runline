@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/app_spacing.dart';
 import '../../app/runline_tokens.dart';
 import '../activity/activity_screen.dart';
 import '../auth/runline_auth.dart';
@@ -183,6 +184,8 @@ class _MainShellState extends State<MainShell> {
       backgroundColor: _backgroundFor(_currentIndex, t),
       body: SafeArea(
         bottom: false,
+        // 웹·데스크톱처럼 상단 시스템 여백이 없는 환경에서도 맨 위 줄이 붙지 않게 최소 여백
+        minimum: const EdgeInsets.only(top: 12),
         child: IndexedStack(
           index: _currentIndex,
           children: [
@@ -194,16 +197,27 @@ class _MainShellState extends State<MainShell> {
           ],
         ),
       ),
+      // 넓은 창에서는 배경은 전체 폭, 탭 항목은 본문과 같은 최대 폭으로 가운데 정렬
       bottomNavigationBar: DecoratedBox(
         decoration: BoxDecoration(
+          color: t.bar,
           border: Border(top: BorderSide(color: t.separator, width: 0.5)),
         ),
-        child: NavigationBar(
-          height: 56,
-          selectedIndex: _currentIndex,
-          onDestinationSelected: _selectTab,
-          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-          destinations: _destinations,
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: AppLayout.maxContentWidth,
+            ),
+            child: NavigationBar(
+              height: 56,
+              backgroundColor: Colors.transparent,
+              selectedIndex: _currentIndex,
+              onDestinationSelected: _selectTab,
+              labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+              destinations: _destinations,
+            ),
+          ),
         ),
       ),
     );

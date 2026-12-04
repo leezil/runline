@@ -65,7 +65,13 @@ void main() {
       expect(find.text('로그인하기'), findsOneWidget);
       expect(find.byType(CircleAvatar), findsOneWidget);
       expect(find.text('이번 주 목표를 정해볼까요?'), findsOneWidget);
-      expect(tester.getSize(find.byType(NavigationBar)).width, size.width);
+      // 넓은 창에서는 탭바 항목을 본문 최대 폭(600)으로 가운데 정렬
+      final navigation = find.byType(NavigationBar);
+      expect(
+        tester.getSize(navigation).width,
+        size.width < 600 ? size.width : 600,
+      );
+      expect(tester.getCenter(navigation).dx, closeTo(size.width / 2, 0.1));
       final start = find.byKey(const Key('home-start-button'));
       await tester.ensureVisible(start);
       await tester.pumpAndSettle();
