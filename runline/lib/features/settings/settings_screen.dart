@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 
 import '../../app/app_spacing.dart';
 import '../../shared/media/runline_api.dart';
@@ -8,6 +9,10 @@ import '../../shared/widgets/runline_icon.dart';
 import '../club/club_settings_screen.dart';
 import '../club/club_ui.dart';
 import '../feed/widgets/feed_avatar.dart';
+import '../running/history/running_history_repository.dart';
+import 'settings_data.dart';
+
+part 'settings_details.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key, this.api});
@@ -25,12 +30,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
   String? _profileError;
   int _generation = 0;
 
+  /// 도전 과제는 폰에 저장된 완료 기록으로 계산한다.
+  late Future<List<Challenge>> _challenges;
+  NotificationSettings? _notifications;
+
   @override
   void initState() {
     super.initState();
     _api.session.addListener(_loadProfile);
     _api.profileChanges.addListener(_loadProfile);
     _loadProfile();
+    _loadLocal();
+  }
+
+  void _loadLocal() {
+    _challenges = RunningHistory.open()
+        .then((repository) => repository.list(finished: true))
+        .then(challengesFrom);
+    NotificationSettingsStore.load().then((value) {
+      if (mounted) setState(() => _notifications = value);
+    });
+  }
+
+  Future<void> _openDetail(Widget screen) async {
+    await Navigator.of(context)
+        .push<void>(MaterialPageRoute(builder: (_) => screen));
+    // 알림 값·도전 과제가 바뀌었을 수 있어 다시 읽는다.
+    if (mounted) setState(_loadLocal);
   }
 
   @override
@@ -149,9 +175,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     String? value,
     VoidCallback? onTap,
     Color? color,
+    Key? key,
   }) {
     final t = context.tokens;
     return InkWell(
+      key: key,
       onTap: onTap ?? () => showComingSoon(context),
       child: SizedBox(
         height: 60,
@@ -358,13 +386,57 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
                 // TODO(settings): 그린 루트 수·누적 거리·도전 과제 진행 요약 (시안 23 프로필 카드)
-                _section('내 활동', [_row('도전 과제', RunlineIcons.star)]),
-                _section('앱 설정', [
-                  _row('테마', RunlineIcons.moon, value: '라이트'),
-                  _row('언어', RunlineIcons.feed, value: '한국어'),
-                  _row('알림', RunlineIcons.flag),
+                _section('내 활동', [
+                  FutureBuilder<List<Challenge>>(
+                    future: _challenges,
+                    builder: (context, snapshot) => _row(
+                      '도전 과제',
+                      RunlineIcons.star,
+                      key: const Key('settings-challenges'),
+                      value: switch (snapshot.data) {
+                        final list? =>
+                          '${list.where((c) => c.done).length}/${list.length}',
+                        null => null,
+                      },
+                      onTap: () => _openDetail(
+                        SettingsChallengesScreen(challenges: _challenges),
+                      ),
+                    ),
+                  ),
                 ]),
-                _section('보안', [_row('개인정보 관리', RunlineIcons.lock)]),
+                _section('앱 설정', [
+                  _row(
+                    '테마',
+                    RunlineIcons.moon,
+                    value: '라이트',
+                    onTap: () => _openDetail(const ThemeSettingsScreen()),
+                  ),
+                  _row(
+                    '언어',
+                    RunlineIcons.feed,
+                    value: '한국어',
+                    onTap: () => _openDetail(const LanguageSettingsScreen()),
+                  ),
+                  _row(
+                    '알림',
+                    RunlineIcons.flag,
+                    key: const Key('settings-notifications'),
+                    value: switch (_notifications?.all) {
+                      true => '켜짐',
+                      false => '꺼짐',
+                      null => null,
+                    },
+                    onTap: () =>
+                        _openDetail(const NotificationSettingsScreen()),
+                  ),
+                ]),
+                _section('보안', [
+                  _row(
+                    '개인정보 관리',
+                    RunlineIcons.lock,
+                    onTap: () => _openDetail(PrivacySettingsScreen(api: _api)),
+                  ),
+                ]),
                 ListenableBuilder(
                   listenable: _api.session,
                   builder: (context, _) => _api.session.isSignedIn
