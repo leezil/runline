@@ -16,6 +16,7 @@ import '../running/history/running_history_repository.dart';
 import 'running_goal_dialog.dart';
 import 'weekly_goal.dart';
 import '../../app/app_strings.dart';
+import '../running/history/run_stats_filter.dart';
 
 /// 홈. 기준 시안: docs/design/RUNLINE_screens/03_home.png
 class HomeScreen extends StatefulWidget {
@@ -42,9 +43,6 @@ class _HomeScreenState extends State<HomeScreen> {
   /// 393×852에서는 최근 루트 카드가 없고 목표 카드가 작아도 남는 공간이 이보다 작아
   /// 하단 버튼이 탭바 위 16pt(시안 pb 99 - 탭바 83)에 붙는다. 더 긴 창에서만 상한이 걸린다.
   static const _maxStartAreaHeight = 420.0;
-
-  /// 주간 목표 계산에 넣는 최소 거리 (0.1km).
-  static const _minWeeklyRunMeters = 100.0;
 
   /// 이번 주(월~일) 완료 기록의 거리 합(km)과 러닝 횟수.
   late Future<({double km, int runs})> _weekly;
@@ -113,7 +111,7 @@ class _HomeScreenState extends State<HomeScreen> {
       for (final record in records) {
         final start = record.startedAt.toLocal();
         // 0.1km 미만 기록은 기록으로 남기되 주간 목표 거리·횟수에는 넣지 않는다.
-        if (record.distanceMeters < _minWeeklyRunMeters) continue;
+        if (!countsInStats(record)) continue;
         if (!start.isBefore(monday) && start.isBefore(nextMonday)) {
           meters += record.distanceMeters;
           runs++;

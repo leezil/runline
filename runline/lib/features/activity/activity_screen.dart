@@ -10,6 +10,7 @@ import '../running/history/running_record.dart';
 import '../running/history/running_record_detail_screen.dart';
 import '../running/running_measurement.dart';
 import '../../app/app_strings.dart';
+import '../running/history/run_stats_filter.dart';
 
 class ActivityScreen extends StatefulWidget {
   const ActivityScreen({super.key});
@@ -138,9 +139,11 @@ class _ActivityScreenState extends State<ActivityScreen> {
       final date = record.startedAt.toLocal();
       return !date.isBefore(_periodStart) && date.isBefore(_periodEnd);
     }).toList()..sort((a, b) => b.startedAt.compareTo(a.startedAt));
-    final stats = _ActivityStats(periodRecords);
+    // 0.1km 미만 기록은 목록에는 보이지만 통계·달력 색에서는 뺀다 (홈과 같은 기준).
+    final counted = periodRecords.where(countsInStats).toList();
+    final stats = _ActivityStats(counted);
     final dailyMeters = <DateTime, double>{};
-    for (final record in periodRecords) {
+    for (final record in counted) {
       final day = DateUtils.dateOnly(record.startedAt.toLocal());
       dailyMeters.update(
         day,

@@ -167,6 +167,44 @@ void main() {
     expect(find.text('러닝 기록 상세'), findsOneWidget);
   });
 
+  testWidgets('activity stats skip runs shorter than 0.1km', (tester) async {
+    final repository = await RunningHistory.open();
+    final now = DateTime.now();
+    final otherDay = now.day > 1
+        ? now.subtract(const Duration(days: 1))
+        : now.add(const Duration(days: 1));
+    for (final (id, meters, date) in [
+      ('long', 1500.0, now),
+      ('short', 50.0, otherDay),
+    ]) {
+      final record = historyFixture(status: RunningStatus.finished).toJson();
+      record['id'] = id;
+      record['distanceMeters'] = meters;
+      record['startedAt'] = date.toUtc().toIso8601String();
+      await repository.save(RunningRecord.fromJson(record));
+    }
+
+    await tester.pumpWidget(const RunlineApp());
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('활동'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final segments = find.byWidgetPredicate((w) => w is AppSegmented);
+    await tester.tap(find.descendant(of: segments, matching: find.text('월')));
+    await tester.pumpAndSettle();
+
+    // 50m 기록은 총 거리·횟수·달력에서 빠진다.
+    expect(find.textContaining('1.5 km', findRichText: true), findsOneWidget);
+    expect(find.text('1회'), findsOneWidget);
+    expect(find.text('1일 달렸어요'), findsOneWidget);
+    // 기록 자체는 지우지 않는다.
+    expect(await repository.list(finished: true), hasLength(2));
+  });
+
   // ── 러닝 기록 썸네일 ──
   Future<void> pumpThumb(
     WidgetTester tester,
