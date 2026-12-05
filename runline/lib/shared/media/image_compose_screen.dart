@@ -1,6 +1,15 @@
 import 'package:flutter/material.dart';
 
+import 'package:kakao_map_sdk/kakao_map_sdk.dart' show LatLng;
+
 import '../../app/runline_tokens.dart';
+import '../../features/feed/widgets/feed_avatar.dart';
+import '../../features/route/route_screen.dart' show recordTitle;
+import '../../features/running/history/running_history_repository.dart';
+import '../../features/running/history/running_record.dart';
+import '../widgets/coming_soon.dart';
+import '../widgets/route_thumbnail.dart';
+import '../widgets/runline_icon.dart';
 
 import 'image_optimizer.dart';
 import 'image_picker_field.dart';
@@ -156,139 +165,544 @@ class _ImageComposeScreenState extends State<ImageComposeScreen> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: !_saving || _accountChanged,
-    child: Scaffold(
-      backgroundColor: context.tokens.bg,
-      appBar: AppBar(
-        backgroundColor: context.tokens.bg,
-        surfaceTintColor: Colors.transparent,
-        scrolledUnderElevation: 0,
-        centerTitle: true,
-        title: Text(
-          _editing ? '게시글 수정' : '새 글',
-          style: TextStyle(
-            color: context.tokens.label,
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(.5),
-          child: Divider(
-            height: .5,
-            thickness: .5,
-            color: context.tokens.separator,
+  static const _tags = ['#그림러닝', '#서울숲', '#하트챌린지', '#오운완'];
+
+  final _picker = GlobalKey<UploadImagePickerState>();
+  late final Future<List<RunningRecord>> _records = RunningHistory.open()
+      .then((repository) => repository.list(finished: true))
+      .then((records) => records.take(10).toList());
+  String? _myName;
+
+  /// 작성자 이름: 수정할 땐 글의 작성자, 새 글이면 내 프로필(읽기 전용 요청).
+  String get _authorName {
+    final name = _editing
+        ? (widget.post!['author']?['nickname'] as String?)
+        : _myName;
+    return name == null || name.trim().isEmpty ? '나' : name;
+  }
+
+  Future<void> _loadMyName() async {
+    if (_editing || !_api.session.isSignedIn) return;
+    try {
+      final result = await _api.json('/me');
+      final name = (result['profile'] as Map?)?['nickname'];
+      if (mounted && name is String) setState(() => _myName = name);
+    } catch (_) {
+      // 이름을 못 불러와도 글쓰기는 그대로 한다.
+    }
+  }
+
+  bool _loadedName = false;
+
+  void _addTag(String tag) {
+    final text = _body.text;
+    final spaced = text.isEmpty || text.endsWith(' ') || text.endsWith('\n')
+        ? text
+        : '$text ';
+    final next = '$spaced$tag ';
+    _body.value = TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(offset: next.length),
+    );
+  }
+
+  Widget _pill(String label, String icon, VoidCallback? onTap) {
+    final t = context.tokens;
+    return Material(
+      color: t.grouped,
+      shape: const StadiumBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          height: 44,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                RunlineIcon(icon, size: 18, color: t.tint, strokeWidth: 1.8),
+                const SizedBox(width: 8),
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: t.label,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
-      body: _accountChanged || !_api.session.isSignedIn
-          ? const Center(child: Text('계정이 변경되었어요. 돌아간 뒤 다시 시도해주세요.'))
-          : !_canEdit
-          ? const Center(child: Text('본인의 게시글만 수정할 수 있어요.'))
-          : ListView(
-              padding: const EdgeInsets.all(20),
-              children: [
-                TextField(
-                  controller: _body,
-                  enabled: !_saving,
-                  minLines: 5,
-                  maxLines: 10,
-                  maxLength: 2000,
-                  style: TextStyle(color: context.tokens.label, fontSize: 17),
-                  decoration: InputDecoration(
-                    hintText: '오늘 달린 길은 어땠나요?',
-                    hintStyle: TextStyle(
-                      color: context.tokens.secondary,
-                      fontSize: 17,
+    );
+  }
+
+  Widget _scopeChip(String label, {required bool selected}) {
+    final t = context.tokens;
+    return Material(
+      color: selected ? t.strong : t.fill,
+      shape: const StadiumBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        // TODO(feed): 게시글 공개 범위 API가 생기면 팔로워·클럽 멤버 선택 연결 (시안 22)
+        onTap: selected ? null : () => showComingSoon(context),
+        child: SizedBox(
+          height: 28,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Center(
+              widthFactor: 1,
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: selected ? t.onStrong : t.secondary,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _recordCard(RunningRecord record) {
+    final t = context.tokens;
+    final route = record.route?.coordinates;
+    final path = route != null && route.length > 1
+        ? route
+        : [for (final p in record.points) LatLng(p.latitude, p.longitude)];
+    final date = record.startedAt.toLocal();
+    return SizedBox(
+      width: 132,
+      child: Material(
+        color: t.grouped,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          // TODO(feed): 러닝 기록을 글에 첨부하는 API가 생기면 선택 연결 (시안 22)
+          onTap: () => showComingSoon(context),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                height: 84,
+                width: double.infinity,
+                child: RouteThumbnail(
+                  coordinates: path,
+                  background: t.mapBg,
+                  line: t.accent,
+                  outline: t.tint,
+                  strokeWidth: 3,
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      recordTitle(record),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: t.label,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                    filled: false,
-                    contentPadding: EdgeInsets.zero,
+                    Text(
+                      '${date.month}월 ${date.day}일 · ${(record.distanceMeters / 1000).toStringAsFixed(1)}km',
+                      maxLines: 1,
+                      style: TextStyle(color: t.secondary, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _recordsSection() => FutureBuilder<List<RunningRecord>>(
+    future: _records,
+    builder: (context, snapshot) {
+      final records = snapshot.data;
+      // 불러오는 중·실패·기록 없음이면 칸을 숨긴다 (가짜 기록 없음).
+      if (records == null || records.isEmpty) return const SizedBox.shrink();
+      final t = context.tokens;
+      return Padding(
+        padding: const EdgeInsets.only(top: 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Text(
+                '러닝 기록 붙이기',
+                style: TextStyle(
+                  color: t.label,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 144,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                itemCount: records.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 10),
+                itemBuilder: (context, index) => _recordCard(records[index]),
+              ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_loadedName) {
+      _loadedName = true;
+      _loadMyName();
+    }
+    final t = context.tokens;
+    return PopScope(
+      canPop: !_saving || _accountChanged,
+      child: ListenableBuilder(
+        listenable: _body,
+        builder: (context, _) {
+          final dirty =
+              _body.text.trim().isNotEmpty ||
+              _images.isNotEmpty ||
+              _existingMedia.isNotEmpty;
+          final ready = !_saving && !_preparing;
+          return Scaffold(
+            backgroundColor: t.bg,
+            appBar: AppBar(
+              backgroundColor: t.bg,
+              surfaceTintColor: Colors.transparent,
+              scrolledUnderElevation: 0,
+              centerTitle: true,
+              automaticallyImplyLeading: false,
+              leadingWidth: 60,
+              leading: Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: Center(
+                  widthFactor: 1,
+                  child: IconButton(
+                    tooltip: '작성 취소',
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    style: IconButton.styleFrom(
+                      backgroundColor: t.fill,
+                      fixedSize: const Size(44, 44),
+                    ),
+                    icon: RunlineIcon(
+                      RunlineIcons.close,
+                      size: 20,
+                      strokeWidth: 2.4,
+                      color: t.label,
+                    ),
                   ),
                 ),
-                const SizedBox(height: 16),
-                if (_existingMedia.isNotEmpty) ...[
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final media in _existingMedia)
-                        SizedBox(
-                          key: ValueKey('existing-media-${media['id']}'),
-                          width: 100,
-                          height: 110,
-                          child: Stack(
+              ),
+              title: Text(
+                _editing ? '게시글 수정' : '새 글',
+                style: TextStyle(
+                  color: t.label,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              actions: [
+                Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: FilledButton(
+                    // 글이 없을 땐 연한 색. 눌렀을 때 안내 문구는 기존 검사 그대로 보여준다.
+                    onPressed: ready ? _save : null,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: dirty
+                          ? t.accent
+                          : t.accent.withValues(alpha: .35),
+                      foregroundColor: dirty
+                          ? t.ink
+                          : t.ink.withValues(alpha: .45),
+                      disabledBackgroundColor: t.accent.withValues(alpha: .35),
+                      disabledForegroundColor: t.ink.withValues(alpha: .45),
+                      minimumSize: const Size(0, 36),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      shape: const StadiumBorder(),
+                      textStyle: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    child: Text(_editing ? '저장' : '올리기'),
+                  ),
+                ),
+              ],
+              bottom: PreferredSize(
+                preferredSize: const Size.fromHeight(.5),
+                child: Divider(height: .5, thickness: .5, color: t.separator),
+              ),
+            ),
+            body: _accountChanged || !_api.session.isSignedIn
+                ? const Center(child: Text('계정이 변경되었어요. 돌아간 뒤 다시 시도해주세요.'))
+                : !_canEdit
+                ? const Center(child: Text('본인의 게시글만 수정할 수 있어요.'))
+                : SingleChildScrollView(
+                    padding: const EdgeInsets.only(top: 16, bottom: 40),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Row(
                             children: [
-                              Positioned.fill(
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(12),
-                                  child: RunlineImage(
-                                    path: media['url'] as String,
-                                    api: _api,
-                                    thumbnail: true,
-                                  ),
-                                ),
+                              FeedAvatar(
+                                name: _authorName,
+                                avatarUrl: _editing
+                                    ? (widget.post!['author']?['avatarUrl']
+                                          as String?)
+                                    : null,
+                                api: _api,
                               ),
-                              Positioned(
-                                top: 0,
-                                right: 0,
-                                child: IconButton.filledTonal(
-                                  tooltip: '첨부 사진 삭제',
-                                  onPressed: _saving || _preparing
-                                      ? null
-                                      : () => setState(
-                                          () => _existingMedia.remove(media),
-                                        ),
-                                  icon: const Icon(Icons.close, size: 16),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      _authorName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: t.label,
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Wrap(
+                                      spacing: 6,
+                                      runSpacing: 6,
+                                      children: [
+                                        _scopeChip('전체 공개', selected: true),
+                                        _scopeChip('팔로워', selected: false),
+                                        _scopeChip('클럽 멤버', selected: false),
+                                      ],
+                                    ),
+                                  ],
                                 ),
                               ),
                             ],
                           ),
                         ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                ],
-                UploadImagePicker(
-                  purpose: UploadImagePurpose.feed,
-                  images: _images,
-                  maxImages: 4 - _existingMedia.length,
-                  lockedCount: _mediaIds.length,
-                  enabled: !_saving,
-                  onBusyChanged: (busy) {
-                    if (mounted) setState(() => _preparing = busy);
-                  },
-                  onChanged: (images) {
-                    if (!_saving && !_accountChanged) {
-                      setState(() => _images = images);
-                    }
-                  },
-                ),
-                const SizedBox(height: 20),
-                if (_saving) const Center(child: CircularProgressIndicator()),
-                if (_error != null) Text(_error!),
-                FilledButton(
-                  onPressed: _saving || _preparing ? null : _save,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: context.tokens.accent,
-                    foregroundColor: context.tokens.ink,
-                    minimumSize: const Size.fromHeight(50),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                          child: TextField(
+                            controller: _body,
+                            enabled: !_saving,
+                            minLines: 5,
+                            maxLines: 10,
+                            maxLength: 2000,
+                            style: TextStyle(color: t.label, fontSize: 17),
+                            decoration: InputDecoration(
+                              hintText: '오늘 달린 길은 어땠나요?',
+                              hintStyle: TextStyle(
+                                color: t.secondary,
+                                fontSize: 17,
+                              ),
+                              border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              focusedBorder: InputBorder.none,
+                              disabledBorder: InputBorder.none,
+                              filled: false,
+                              contentPadding: EdgeInsets.zero,
+                              counterText: '',
+                            ),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Expanded(
+                                child: Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  children: [
+                                    for (final tag in _tags)
+                                      Material(
+                                        color: t.soft,
+                                        shape: const StadiumBorder(),
+                                        clipBehavior: Clip.antiAlias,
+                                        child: InkWell(
+                                          onTap: _saving
+                                              ? null
+                                              : () => _addTag(tag),
+                                          child: SizedBox(
+                                            height: 32,
+                                            child: Padding(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 12,
+                                                  ),
+                                              child: Center(
+                                                widthFactor: 1,
+                                                child: Text(
+                                                  tag,
+                                                  style: TextStyle(
+                                                    color: t.tint,
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.w500,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                '${_body.text.runes.length}/2000',
+                                style: TextStyle(
+                                  color: _body.text.runes.length > 1800
+                                      ? t.red
+                                      : t.secondary,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        _recordsSection(),
+                        if (_existingMedia.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                            child: Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                for (final media in _existingMedia)
+                                  SizedBox(
+                                    key: ValueKey(
+                                      'existing-media-${media['id']}',
+                                    ),
+                                    width: 100,
+                                    height: 110,
+                                    child: Stack(
+                                      children: [
+                                        Positioned.fill(
+                                          child: ClipRRect(
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
+                                            child: RunlineImage(
+                                              path: media['url'] as String,
+                                              api: _api,
+                                              thumbnail: true,
+                                            ),
+                                          ),
+                                        ),
+                                        Positioned(
+                                          top: 0,
+                                          right: 0,
+                                          child: IconButton.filledTonal(
+                                            tooltip: '첨부 사진 삭제',
+                                            onPressed: _saving || _preparing
+                                                ? null
+                                                : () => setState(
+                                                    () => _existingMedia.remove(
+                                                      media,
+                                                    ),
+                                                  ),
+                                            icon: const Icon(
+                                              Icons.close,
+                                              size: 16,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                          child: UploadImagePicker(
+                            key: _picker,
+                            purpose: UploadImagePurpose.feed,
+                            images: _images,
+                            maxImages: 4 - _existingMedia.length,
+                            lockedCount: _mediaIds.length,
+                            enabled: !_saving,
+                            showAddTile: false,
+                            onBusyChanged: (busy) {
+                              if (mounted) setState(() => _preparing = busy);
+                            },
+                            onChanged: (images) {
+                              if (!_saving && !_accountChanged) {
+                                setState(() => _images = images);
+                              }
+                            },
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              _pill(
+                                '사진 추가',
+                                RunlineIcons.camera,
+                                _saving || _preparing
+                                    ? null
+                                    : () => _picker.currentState?.pick(),
+                              ),
+                              // TODO(feed): 장소 태그 (시안 22)
+                              _pill(
+                                '장소',
+                                RunlineIcons.pin,
+                                () => showComingSoon(context),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (_saving)
+                          const Padding(
+                            padding: EdgeInsets.only(top: 16),
+                            child: Center(child: CircularProgressIndicator()),
+                          ),
+                        if (_error != null)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                            child: Text(
+                              _error!,
+                              style: TextStyle(color: t.red, fontSize: 14),
+                            ),
+                          ),
+                      ],
                     ),
-                    textStyle: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w600,
-                    ),
                   ),
-                  child: Text(_editing ? '저장' : '올리기'),
-                ),
-              ],
-            ),
-    ),
-  );
+          );
+        },
+      ),
+    );
+  }
 }

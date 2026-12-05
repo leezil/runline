@@ -41,6 +41,8 @@ abstract final class RunlineIcons {
   static const lightning = 'M12 2h6l-4 7h5L9 22l3-9H7l5-11Z';
   static const fish = 'M2 12c3-5 9-6 13-2l6-4v12l-6-4c-4 4-10 3-13-2Z';
   static const house = 'M12 3 21 11h-3v10H6V11H3l9-8Z';
+  static const camera =
+      'M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.5-2h6l1.5 2h2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5v-9Z M12 16a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z';
   static const megaphone = 'M4 10v4h3l6 4V6L7 10H4Z M17 9a4 4 0 0 1 0 6';
   static const runner =
       'M13 4a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z M7 22l3-6 3 2v5 M10 16l1-6 4 3h4 M11 10 8 9l-3 3';
