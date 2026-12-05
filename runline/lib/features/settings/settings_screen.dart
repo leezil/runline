@@ -272,15 +272,54 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                           const SizedBox(width: 16),
                           Expanded(
-                            child: Text(
-                              name,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: t.label,
-                                fontSize: 24,
-                                fontWeight: FontWeight.w700,
-                              ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  name,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: t.label,
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                // 로그인은 카카오만 지원하므로 로그인 상태면 연결됨으로 표시
+                                if (_api.session.isSignedIn) ...[
+                                  const SizedBox(height: 8),
+                                  Container(
+                                    height: 28,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFFEE500),
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                    child: const Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        RunlineIcon(
+                                          RunlineIcons.kakaoBubble,
+                                          size: 14,
+                                          fill: true,
+                                          color: Color(0xD9000000),
+                                        ),
+                                        SizedBox(width: 4),
+                                        Text(
+                                          '카카오 연결됨',
+                                          style: TextStyle(
+                                            color: Color(0xD9000000),
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
                         ],

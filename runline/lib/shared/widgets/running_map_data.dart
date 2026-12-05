@@ -6,8 +6,9 @@ import '../../features/running/running_location.dart';
 // 루트 선은 시안의 브랜드 핑크 (RunlinePalette.accent). 이름은 기존 참조를 그대로 두기 위해 유지한다.
 const routeBlue = Color(0xFFFF6EF0);
 const pendingRouteBlue = Color(0x66FF6EF0);
-const passageGreen = Color(0xFF16854A);
-const actualPurple = Color(0xFF9C27B0);
+// 실제로 달린 선도 시안대로 브랜드 핑크. 이름은 기존 참조를 그대로 두기 위해 유지한다.
+const passageGreen = Color(0xFFFF6EF0);
+const actualPurple = Color(0xFFFF6EF0);
 const directionAmber = Color(0xFFF59E0B);
 
 /// Never connect endpoints on opposite sides of a pause or signal outage.
