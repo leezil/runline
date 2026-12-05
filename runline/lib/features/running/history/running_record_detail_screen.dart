@@ -43,7 +43,10 @@ class _DetailState extends State<RunningRecordDetailScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: context.tokens.grouped,
+    // 다크에서는 grouped와 card가 같은 색이라 카드가 보이도록 검은 배경을 쓴다.
+    backgroundColor: Theme.of(context).brightness == Brightness.dark
+        ? context.tokens.bg
+        : context.tokens.grouped,
     appBar: clubAppBar(context, context.tr('러닝 기록 상세')),
     body: FutureBuilder<RunningRecord?>(
       future: _record,

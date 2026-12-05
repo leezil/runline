@@ -880,4 +880,18 @@ const stringsEn = <String, String>{
   // ── 개발용 자리 ──
   '화면 콘텐츠 영역': "Screen content area",
   '이 카드에 실제 데이터와 UI를 추가하세요.': "Add real data and UI to this card.",
+  // ── 러닝 결과 ──
+  '거리 목표 러닝 · {0}': "Distance goal run · {0}",
+  '시간 목표 러닝 · {0}분': "Time goal run · {0} min",
+  '목표 달성!': "Goal reached!",
+  '{0} 목표를 완주했어요': "You finished your {0} goal",
+  '{0}분 목표를 채웠어요': "You hit your {0}-minute goal",
+  '다음엔 조금만 더 달려봐요': "Try going a little further next time",
+  '{0} / {1}분': "{0} / {1} min",
+  '그림 완성!': "Drawing complete!",
+  '코스를 끝까지 달렸어요': "You ran the whole course",
+  '코스 {0}%': "Course {0}%",
+  '코스 {0} / {1}km 통과': "{0} / {1} km of the course done",
+  '선택 코스 {0}': "Selected course {0}",
+  '달성': "Done",
 };

@@ -16,6 +16,71 @@ import 'fake_running_history.dart';
 import 'package:runline/features/running/running_location.dart';
 
 void main() {
+  for (final (goal, title, headline, detail) in [
+    (null, '자유 러닝', null, null),
+    (
+      const RunningGoal.duration(Duration(minutes: 5)),
+      '시간 목표 러닝 · 5분',
+      '목표 달성!',
+      '5분 목표를 채웠어요',
+    ),
+    (
+      const RunningGoal.distance(7),
+      '거리 목표 러닝 · 7km',
+      '0.0 / 7km',
+      '다음엔 조금만 더 달려봐요',
+    ),
+  ]) {
+    testWidgets('result shows run type and message for $goal', (tester) async {
+      tester.view.physicalSize = const Size(393, 852);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      var now = Duration.zero;
+      final history = FakeRunningHistory();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RunningScreen(
+            location: FakeRunningLocation(),
+            history: history,
+            goal: goal,
+            createTimer: () => RunningTimer(now: () => now),
+          ),
+        ),
+      );
+      await tester.pump();
+      now = const Duration(minutes: 6);
+      await tester.pump(const Duration(minutes: 6));
+      await tester.tap(find.byTooltip('종료'));
+      await tester.pump();
+      if (find.text('러닝 결과').evaluate().isEmpty) {
+        await tester.longPress(find.byTooltip('종료'));
+      }
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+
+      expect(find.text('러닝 결과'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('running-mode'))).data,
+        title,
+      );
+      final message = find.byKey(const Key('running-result-message'));
+      if (headline == null) {
+        // 자유 러닝은 문구 없이 기록만 보여준다.
+        expect(message, findsNothing);
+        expect(find.byKey(const Key('running-goal-progress')), findsNothing);
+      } else {
+        expect(tester.widget<Text>(message).data, headline);
+        expect(find.text(detail!), findsOneWidget);
+        expect(find.byKey(const Key('running-goal-progress')), findsOneWidget);
+      }
+      expect(find.byKey(const Key('running-result-stats')), findsOneWidget);
+      // 버튼 동작은 그대로: 저장된 기록이면 기록 상세, 확인은 홈으로.
+      expect(find.byKey(const Key('open-running-record')), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, '확인'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
+
   testWidgets(
     'Android keeps one GPS stream across screen lock and saves background points',
     (tester) async {

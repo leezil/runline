@@ -12,7 +12,8 @@ import '../../shared/widgets/runline_icon.dart';
 import '../../shared/widgets/runline_map_view.dart';
 import 'running_timer.dart';
 import 'running_goal.dart';
-import 'running_map_sheet.dart';
+import '../../shared/widgets/running_map_data.dart';
+import '../club/club_ui.dart';
 import 'running_tabs.dart';
 import 'route_navigation.dart';
 import '../../app/runline_tokens.dart';
@@ -627,104 +628,200 @@ class _RunningScreenState extends State<RunningScreen>
           ),
         );
       }
-      final gpsStatus = Text(
-        gpsMessage,
-        key: const Key('gps-status'),
-        textAlign: TextAlign.center,
-      );
-      final distance =
-          '${(_run.measurement.distanceMeters / 1000).toStringAsFixed(2)} km';
-      final details = Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            nav != null
-                ? context.tr('추천 경로 러닝 · {0} · {1} km', {
-                    '0': _route!.name,
-                    '1': _route!.distanceKm.toStringAsFixed(2),
-                  })
-                : context.tr('자유 러닝'),
-            key: const Key('running-mode'),
-          ),
-          Text(
-            nav != null
-                ? context.tr('진한 핑크: 달린 길 / 연한 핑크: 루트 · 주황 화살표: 진행 방향')
-                : context.tr('핑크 선: 달린 길 · 흰 테두리 진한 핑크 점: 현재 위치'),
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          if (_loadingHistory) Text(context.tr('저장된 러닝 확인 중')),
-          if (_storageError)
-            Text(
-              context.tr('기록을 저장하지 못했습니다. 저장 공간과 브라우저 설정을 확인해주세요.'),
-              key: Key('running-storage-error'),
-              textAlign: TextAlign.center,
-            ),
-          if (_storageError)
-            TextButton(
-              onPressed: _retryingStorage ? null : _retryStorage,
-              child: Text(context.tr('저장 다시 시도')),
-            ),
-          gpsStatus,
-          if (nav != null) ...[
-            Text(
-              !nav.passageReliable && _timer.status == RunningStatus.running
-                  ? context.tr('정확한 GPS 신호를 기다리고 있습니다. 코스 통과 판정을 보류합니다.')
-                  : nav.offRoute
-                  ? context.tr('추천 코스를 벗어났습니다. 핑크 코스로 돌아가세요.')
-                  : nav.completed
-                  ? context.tr('코스를 완주했습니다.')
-                  : context.tr('코스 시작점에서 순서대로 진행하세요. 주황 화살표로 다음 방향을 확인하세요.'),
-              key: const Key('route-guidance'),
-              textAlign: TextAlign.center,
-            ),
-            Text(
-              context.tr('코스 통과 {0} km · 미통과 {1} km', {
-                '0': (nav.passedMeters / 1000).toStringAsFixed(2),
-                '1': (nav.remainingMeters / 1000).toStringAsFixed(2),
+      // 러닝 결과 (기록 상세와 같은 톤). 판정 값(목표 진행률·코스 완주)은
+      // 러닝 중 화면과 같은 값을 읽기만 한다.
+      final t = context.tokens;
+      final goal = _run.goal;
+      final distanceKm = _run.measurement.distanceMeters / 1000;
+      final reached = _run.goalProgress >= 1;
+      final title = nav != null
+          ? context.tr('그림 루트 러닝 · {0}', {'0': _route!.name})
+          : switch (goal) {
+              DistanceGoal(:final distanceKm) => context.tr('거리 목표 러닝 · {0}', {
+                '0': _km(distanceKm),
               }),
-              key: const Key('course-distances'),
-            ),
-            Text(
-              nav.matchedMeters == null
-                  ? context.tr('코스상 현재 위치 확인 중')
-                  : context.tr('코스상 현재 위치 {0} / {1} km', {
-                      '0': (nav.matchedMeters! / 1000).toStringAsFixed(2),
+              DurationGoal(:final duration) => context.tr('시간 목표 러닝 · {0}분', {
+                '0': duration.inMinutes,
+              }),
+              null => context.tr('자유 러닝'),
+            };
+      final (String, String, bool)? message = nav != null
+          ? nav.completed
+                ? (context.tr('그림 완성!'), context.tr('코스를 끝까지 달렸어요'), true)
+                : (
+                    context.tr('코스 {0}%', {'0': (nav.progress * 100).floor()}),
+                    context.tr('코스 {0} / {1}km 통과', {
+                      '0': (nav.passedMeters / 1000).toStringAsFixed(2),
                       '1': (nav.totalMeters / 1000).toStringAsFixed(2),
                     }),
-              key: const Key('course-position'),
+                    false,
+                  )
+          : switch (goal) {
+              DistanceGoal(:final distanceKm) when reached => (
+                context.tr('목표 달성!'),
+                context.tr('{0} 목표를 완주했어요', {'0': _km(distanceKm)}),
+                true,
+              ),
+              DurationGoal(:final duration) when reached => (
+                context.tr('목표 달성!'),
+                context.tr('{0}분 목표를 채웠어요', {'0': duration.inMinutes}),
+                true,
+              ),
+              DistanceGoal(distanceKm: final goalKm) => (
+                '${distanceKm.toStringAsFixed(1)} / ${_km(goalKm)}',
+                context.tr('다음엔 조금만 더 달려봐요'),
+                false,
+              ),
+              DurationGoal(:final duration) => (
+                context.tr('{0} / {1}분', {
+                  '0': _timer.elapsed.inMinutes,
+                  '1': duration.inMinutes,
+                }),
+                context.tr('다음엔 조금만 더 달려봐요'),
+                false,
+              ),
+              null => null,
+            };
+      final hasTrack = _run.trackSegments.any((s) => s.isNotEmpty);
+      final body = SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          AppSpacing.xs,
+          AppSpacing.md,
+          AppSpacing.lg,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              child: SizedBox(height: 240, child: mapView),
             ),
-            LinearProgressIndicator(
-              value: nav.progress,
-              key: const Key('course-progress'),
+            const SizedBox(height: AppSpacing.xs),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                if (hasTrack)
+                  _ResultLegendChip(
+                    color: actualPurple,
+                    label: context.tr('달린 길'),
+                  ),
+                if (nav != null)
+                  _ResultLegendChip(
+                    color: pendingRouteBlue,
+                    label: context.tr('루트|route'),
+                  ),
+              ],
             ),
+            const SizedBox(height: 20),
+            Text(
+              title,
+              key: const Key('running-mode'),
+              style: TextStyle(
+                color: t.label,
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            if (message case (final headline, final detail, final good)) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                headline,
+                key: const Key('running-result-message'),
+                style: TextStyle(
+                  color: good ? t.tint : t.label,
+                  fontSize: 30,
+                  fontWeight: FontWeight.w800,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(detail, style: TextStyle(color: t.secondary, fontSize: 15)),
+            ],
+            const SizedBox(height: AppSpacing.md),
+            _ResultStats(
+              distanceKm: distanceKm,
+              elapsed: _timer.formattedElapsed,
+              pace: _run.pace,
+            ),
+            if (nav != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              _ResultProgressCard(
+                label: context.tr('선택 코스 {0}', {'0': _km(_route!.distanceKm)}),
+                value: nav.progress,
+                caption: context.tr('코스 통과 {0}%', {
+                  '0': (nav.progress * 100).floor(),
+                }),
+                badge: nav.completed ? context.tr('완주') : context.tr('미완주'),
+                done: nav.completed,
+                progressKey: const Key('course-progress'),
+              ),
+            ] else if (goal != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              _ResultProgressCard(
+                label: _goalLabel(goal),
+                labelKey: const Key('running-goal-label'),
+                value: _run.goalProgress,
+                caption: switch (goal) {
+                  DistanceGoal(distanceKm: final goalKm) =>
+                    '${distanceKm.toStringAsFixed(2)} / ${_km(goalKm)}',
+                  DurationGoal(:final duration) =>
+                    '${_timer.formattedElapsed} / ${_clock(duration)}',
+                },
+                badge: reached ? context.tr('달성') : null,
+                done: reached,
+                progressKey: const Key('running-goal-progress'),
+              ),
+            ],
+            if (_loadingHistory) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                context.tr('저장된 러닝 확인 중'),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: t.secondary, fontSize: 13),
+              ),
+            ],
+            if (_storageError) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                context.tr('기록을 저장하지 못했습니다. 저장 공간과 브라우저 설정을 확인해주세요.'),
+                key: const Key('running-storage-error'),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: t.warnText, fontSize: 13),
+              ),
+              TextButton(
+                onPressed: _retryingStorage ? null : _retryStorage,
+                child: Text(context.tr('저장 다시 시도')),
+              ),
+            ],
           ],
-          if (_run.goal case final goal?) ...[
-            Text(switch (goal) {
-              DistanceGoal(:final distanceKm) => context.tr('목표 {0} km', {
-                '0': distanceKm.toStringAsFixed(2),
-              }),
-              DurationGoal(:final duration) => context.tr('목표 {0}:{1}', {
-                '0': duration.inMinutes.toString().padLeft(2, '0'),
-                '1': (duration.inSeconds % 60).toString().padLeft(2, '0'),
-              }),
-            }, key: const Key('running-goal-label')),
-            // Route runs use geometric passage progress, never total GPS distance.
-            LinearProgressIndicator(
-              value: nav?.progress ?? _run.goalProgress,
-              key: const Key('running-goal-progress'),
-            ),
-          ],
-        ],
+        ),
       );
+      final buttonShape = RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+      );
+      const buttonText = TextStyle(fontSize: 17, fontWeight: FontWeight.w600);
       final actions = Padding(
-        padding: const EdgeInsets.all(AppSpacing.sm),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          AppSpacing.xs,
+          AppSpacing.md,
+          AppSpacing.sm,
+        ),
         child: Row(
           children: [
-            if (_recorder?.savedRecord?.isFinished == true)
+            if (_recorder?.savedRecord?.isFinished == true) ...[
               Expanded(
-                child: OutlinedButton(
+                child: FilledButton(
                   key: const Key('open-running-record'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: t.fill,
+                    foregroundColor: t.label,
+                    minimumSize: const Size.fromHeight(52),
+                    shape: buttonShape,
+                    textStyle: buttonText,
+                  ),
                   onPressed: _saving
                       ? null
                       : () => Navigator.of(context).push<void>(
@@ -738,8 +835,17 @@ class _RunningScreenState extends State<RunningScreen>
                   child: Text(context.tr('기록 상세')),
                 ),
               ),
+              const SizedBox(width: AppSpacing.sm),
+            ],
             Expanded(
               child: FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: t.accent,
+                  foregroundColor: t.ink,
+                  minimumSize: const Size.fromHeight(52),
+                  shape: buttonShape,
+                  textStyle: buttonText,
+                ),
                 onPressed: _saving ? null : _returnHome,
                 child: Text(context.tr('확인')),
               ),
@@ -747,27 +853,26 @@ class _RunningScreenState extends State<RunningScreen>
           ],
         ),
       );
-      final sheet = RunningMapSheet(
-        map: map,
-        distance: distance,
-        elapsed: _timer.formattedElapsed,
-        pace: _run.pace,
-        details: details,
-        scrollableDetails: nav != null,
-        actions: actions,
-        revealDetails: _storageError,
-        collapsible: false,
-      );
       final screen = Scaffold(
-        appBar: AppBar(
-          title: Text(switch (_timer.status) {
-            RunningStatus.ready => context.tr('러닝 시작 준비'),
-            RunningStatus.paused => context.tr('러닝 일시정지'),
-            RunningStatus.finished => context.tr('러닝 결과'),
-            RunningStatus.running => context.tr('러닝 진행 중'),
-          }),
+        // 다크에서는 grouped와 card가 같은 색이라 카드가 보이도록 검은 배경을 쓴다.
+        backgroundColor: Theme.of(context).brightness == Brightness.dark
+            ? t.bg
+            : t.grouped,
+        appBar: clubAppBar(context, context.tr('러닝 결과')),
+        body: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: AppLayout.maxContentWidth,
+            ),
+            child: Column(
+              children: [
+                Expanded(child: body),
+                SafeArea(top: false, child: actions),
+              ],
+            ),
+          ),
         ),
-        body: SafeArea(top: false, child: sheet),
       );
       return PopScope<void>(
         canPop: false,
@@ -778,4 +883,208 @@ class _RunningScreenState extends State<RunningScreen>
       );
     },
   );
+}
+
+/// 결과 화면 지도 아래 작은 범례 칩 (기록 상세와 같은 모양).
+class _ResultLegendChip extends StatelessWidget {
+  const _ResultLegendChip({required this.color, required this.label});
+
+  final Color color;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: t.card,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 14,
+            height: 4,
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(label, style: TextStyle(color: t.secondary, fontSize: 12)),
+        ],
+      ),
+    );
+  }
+}
+
+/// 거리·시간·평균 페이스 큰 숫자 3칸. 페이스를 셀 수 없으면 칸을 숨긴다.
+class _ResultStats extends StatelessWidget {
+  const _ResultStats({
+    required this.distanceKm,
+    required this.elapsed,
+    required this.pace,
+  });
+
+  final double distanceKm;
+  final String elapsed;
+  final String pace;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final cells = [
+      (context.tr('거리'), distanceKm.toStringAsFixed(2), 'km'),
+      (context.tr('시간'), elapsed, ''),
+      if (pace.contains(RegExp(r'\d'))) (context.tr('평균 페이스'), pace, '/km'),
+    ];
+    return Container(
+      key: const Key('running-result-stats'),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+      decoration: BoxDecoration(
+        color: t.card,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+      ),
+      child: IntrinsicHeight(
+        child: Row(
+          children: [
+            for (final (i, (label, value, unit)) in cells.indexed) ...[
+              if (i > 0) VerticalDivider(width: 1, color: t.separator),
+              Expanded(
+                child: Column(
+                  children: [
+                    Text(
+                      label,
+                      style: TextStyle(color: t.secondary, fontSize: 13),
+                    ),
+                    const SizedBox(height: 4),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text.rich(
+                        TextSpan(
+                          text: value,
+                          children: [
+                            if (unit.isNotEmpty)
+                              TextSpan(
+                                text: ' $unit',
+                                style: TextStyle(
+                                  color: t.secondary,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                          ],
+                        ),
+                        style: TextStyle(
+                          color: t.label,
+                          fontSize: 26,
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 목표·코스 진행 카드: 제목, 배지, 진행률 바, 아래 설명.
+class _ResultProgressCard extends StatelessWidget {
+  const _ResultProgressCard({
+    required this.label,
+    required this.value,
+    required this.caption,
+    required this.done,
+    required this.progressKey,
+    this.badge,
+    this.labelKey,
+  });
+
+  final String label;
+  final double value;
+  final String caption;
+  final bool done;
+  final String? badge;
+  final Key progressKey;
+  final Key? labelKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: t.card,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  key: labelKey,
+                  style: TextStyle(
+                    color: t.label,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              if (badge case final badge?)
+                Container(
+                  key: const Key('running-result-badge'),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: done ? t.accent : t.fill,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                  ),
+                  child: Text(
+                    badge,
+                    style: TextStyle(
+                      color: done ? t.ink : t.secondary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            child: LinearProgressIndicator(
+              key: progressKey,
+              value: value.clamp(0.0, 1.0),
+              minHeight: 8,
+              color: t.tint,
+              backgroundColor: t.skeleton,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            caption,
+            style: TextStyle(
+              color: t.secondary,
+              fontSize: 13,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
