@@ -605,42 +605,47 @@ class ThemeSettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return _DetailScaffold(
-      title: context.tr('테마'),
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final (i, (key, label, colors)) in [
-              (
-                'system',
-                context.tr('기기 설정'),
-                [Color(0xFFFFFFFF), Color(0xFF000000)],
-              ),
-              ('light', context.tr('라이트'), [Color(0xFFFFFFFF)]),
-              ('dark', context.tr('다크'), [Color(0xFF000000)]),
-            ].indexed) ...[
-              if (i > 0) const SizedBox(width: 12),
-              Expanded(
-                child: _ThemeOption(
-                  key: ValueKey('theme-$key'),
-                  label: label,
-                  backgrounds: colors,
-                  selected: key == 'light',
-                  onTap: key == 'light' ? () {} : () => showComingSoon(context),
+    return ValueListenableBuilder<AppThemeChoice>(
+      valueListenable: AppPreferences.theme,
+      builder: (context, current, _) => _DetailScaffold(
+        title: context.tr('테마'),
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final (i, (value, label, colors)) in [
+                (
+                  AppThemeChoice.system,
+                  context.tr('기기 설정'),
+                  [Color(0xFFFFFFFF), Color(0xFF000000)],
                 ),
-              ),
+                (AppThemeChoice.light, context.tr('라이트'), [Color(0xFFFFFFFF)]),
+                (AppThemeChoice.dark, context.tr('다크'), [Color(0xFF000000)]),
+              ].indexed) ...[
+                if (i > 0) const SizedBox(width: 12),
+                Expanded(
+                  child: _ThemeOption(
+                    key: ValueKey('theme-${value.name}'),
+                    label: label,
+                    backgrounds: colors,
+                    selected: current == value,
+                    onTap: () => AppPreferences.setTheme(value),
+                  ),
+                ),
+              ],
             ],
-          ],
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 12, 4, 0),
-          child: Text(
-            context.tr('지금은 라이트 테마만 쓸 수 있어요. 다크 모드와 기기 설정 따라가기는 준비 중이에요.'),
-            style: TextStyle(color: t.secondary, fontSize: 13, height: 1.4),
           ),
-        ),
-      ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 12, 4, 0),
+            child: Text(
+              context.tr(
+                '기기 설정을 고르면 휴대폰의 라이트·다크 모드를 따라가요. 지도는 테마와 관계없이 그대로예요.',
+              ),
+              style: TextStyle(color: t.secondary, fontSize: 13, height: 1.4),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

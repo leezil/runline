@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
-import '../../app/app_colors.dart';
 import '../../app/app_spacing.dart';
 import '../../app/runline_tokens.dart';
 import '../../shared/widgets/runline_icon.dart';
@@ -144,9 +143,7 @@ class _RouteGenerationScreenState extends State<RouteGenerationScreen> {
       });
     } catch (_) {
       if (mounted) {
-        setState(
-          () => _searchMessage = context.tr('장소 검색에 실패했어요. 다시 시도해주세요.'),
-        );
+        setState(() => _searchMessage = context.tr('장소 검색에 실패했어요. 다시 시도해주세요.'));
       }
     } finally {
       if (mounted) setState(() => _searching = false);
@@ -848,9 +845,9 @@ class DrawingPreview extends StatelessWidget {
     child: Container(
       padding: const EdgeInsets.all(AppSpacing.sm),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.tokens.card,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: context.tokens.separator),
       ),
       child: drawing.canvasSize.isEmpty || !drawing.canvasSize.isFinite
           ? const SizedBox.shrink()
@@ -859,7 +856,11 @@ class DrawingPreview extends StatelessWidget {
               child: RepaintBoundary(
                 child: CustomPaint(
                   size: drawing.canvasSize,
-                  painter: _DrawingPreviewPainter(drawing),
+                  painter: _DrawingPreviewPainter(
+                    drawing,
+                    background: context.tokens.card,
+                    strokeColor: context.tokens.tint,
+                  ),
                 ),
               ),
             ),
@@ -868,16 +869,22 @@ class DrawingPreview extends StatelessWidget {
 }
 
 class _DrawingPreviewPainter extends CustomPainter {
-  const _DrawingPreviewPainter(this.drawing);
+  const _DrawingPreviewPainter(
+    this.drawing, {
+    required this.background,
+    required this.strokeColor,
+  });
 
   final DrawingData drawing;
+  final Color background;
+  final Color strokeColor;
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.clipRect(Offset.zero & size);
-    canvas.drawColor(Colors.white, BlendMode.src);
+    canvas.drawColor(background, BlendMode.src);
     final paint = Paint()
-      ..color = AppColors.primary
+      ..color = strokeColor
       ..strokeWidth = 4.5
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
@@ -888,7 +895,7 @@ class _DrawingPreviewPainter extends CustomPainter {
         canvas.drawCircle(
           stroke.first,
           paint.strokeWidth / 2,
-          Paint()..color = AppColors.primary,
+          Paint()..color = strokeColor,
         );
       } else {
         final path = Path()..moveTo(stroke.first.dx, stroke.first.dy);
@@ -902,7 +909,9 @@ class _DrawingPreviewPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _DrawingPreviewPainter oldDelegate) =>
-      oldDelegate.drawing != drawing;
+      oldDelegate.drawing != drawing ||
+      oldDelegate.background != background ||
+      oldDelegate.strokeColor != strokeColor;
 }
 
 /// 달릴 거리 휠 + 코스 검색 범위 세 칸 (시안 07의 두 휠 자리).

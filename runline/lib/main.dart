@@ -21,12 +21,18 @@ class RunlineApp extends StatelessWidget {
   const RunlineApp({super.key});
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<AppLanguage>(
-    valueListenable: AppPreferences.language,
-    builder: (context, _, _) => MaterialApp(
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: AppPreferences.changes,
+    builder: (context, _) => MaterialApp(
       title: 'Runline',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
+      darkTheme: AppTheme.dark,
+      themeMode: switch (AppPreferences.theme.value) {
+        AppThemeChoice.system => ThemeMode.system,
+        AppThemeChoice.light => ThemeMode.light,
+        AppThemeChoice.dark => ThemeMode.dark,
+      },
       locale: AppPreferences.locale,
       supportedLocales: AppStrings.supportedLocales,
       localizationsDelegates: const [

@@ -676,7 +676,7 @@ const stringsEn = <String, String>{
   '휴대폰 언어가 한국어면 한국어, 아니면 영어':
       "Korean if your phone is in Korean, otherwise English",
   '서버에서 받은 글(코스 이름·피드·클럽 글)과 지도 속 지명은 바뀌지 않아요.': "Content from the server (course names, feed and club posts) and map place names don't change.",
-  '지금은 라이트 테마만 쓸 수 있어요. 다크 모드와 기기 설정 따라가기는 준비 중이에요.': "Only the light theme is available for now. Dark mode and system theme are coming soon.",
+  '기기 설정을 고르면 휴대폰의 라이트·다크 모드를 따라가요. 지도는 테마와 관계없이 그대로예요.': "System follows your phone's light or dark mode. The map stays the same in any theme.",
   '지금까지 모은 배지': "Badges earned",
   '이 폰에 저장된 러닝 기록으로 계산해요.': "Calculated from runs saved on this phone.",
   '알림 받기': "Get notifications",

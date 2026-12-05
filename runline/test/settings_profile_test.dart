@@ -324,12 +324,24 @@ void main() {
     await tester.tap(find.text('테마'));
     await tester.pumpAndSettle();
     expect(
-      tester.getSemantics(find.byKey(const ValueKey('theme-light'))),
+      tester.getSemantics(find.byKey(const ValueKey('theme-system'))),
       isSemantics(isSelected: true),
     );
     await tester.tap(find.byKey(const ValueKey('theme-dark')));
-    await tester.pump();
-    expect(find.text('준비 중이에요'), findsOneWidget);
+    await tester.pumpAndSettle();
+    // 다크를 고르면 바로 적용되고 휴대폰에 저장된다.
+    expect(AppPreferences.theme.value, AppThemeChoice.dark);
+    expect(
+      (await SharedPreferences.getInstance()).getString(
+        AppPreferences.themeKey,
+      ),
+      'dark',
+    );
+    expect(
+      tester.getSemantics(find.byKey(const ValueKey('theme-dark'))),
+      isSemantics(isSelected: true),
+    );
+    expect(find.text('준비 중이에요'), findsNothing);
     await tester.pageBack();
     await tester.pumpAndSettle();
 

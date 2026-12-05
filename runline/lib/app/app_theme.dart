@@ -5,8 +5,8 @@ import 'runline_tokens.dart';
 
 /// RUNLINE 테마. 기준 시안: docs/design/RunlinePrototype.jsx
 ///
-/// 현재 앱에는 [light]만 연결되어 있습니다. [dark]는 모든 화면이
-/// [RunlineTokens]로 옮겨진 뒤 `MaterialApp.darkTheme`에 연결합니다.
+/// [light]는 `MaterialApp.theme`, [dark]는 `MaterialApp.darkTheme`에 연결되어 있고
+/// 설정 > 테마(라이트·다크·기기 설정 따르기)로 고릅니다.
 abstract final class AppTheme {
   static final light = _build(RunlineTokens.light, Brightness.light);
   static final dark = _build(RunlineTokens.dark, Brightness.dark);

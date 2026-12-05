@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'facility.dart';
 import 'facility_controller.dart';
 import '../../app/app_strings.dart';
+import '../../app/runline_tokens.dart';
 
 class FacilityControls extends StatelessWidget {
   const FacilityControls({super.key, required this.controller});
@@ -55,7 +56,7 @@ class FacilityControls extends StatelessWidget {
           ),
       ],
       builder: (context, menu, _) => Material(
-        color: Colors.white,
+        color: context.tokens.card,
         shape: const CircleBorder(),
         elevation: 2,
         child: IconButton(

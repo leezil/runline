@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../app/app_strings.dart';
+import '../../app/runline_tokens.dart';
 
 class RunningMapSheet extends StatefulWidget {
   const RunningMapSheet({
@@ -83,7 +84,7 @@ class _RunningMapSheetState extends State<RunningMapSheet> {
             margin: const EdgeInsets.fromLTRB(12, 0, 12, 10),
             constraints: BoxConstraints(maxHeight: maxHeight),
             child: Material(
-              color: Colors.white,
+              color: context.tokens.card,
               elevation: 6,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(22),

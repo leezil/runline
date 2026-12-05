@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 
-import '../../app/app_colors.dart';
 import '../../shared/media/runline_api.dart';
 import '../../shared/media/runline_image.dart';
 import 'feed_follow_list_screen.dart';
 import 'feed_post_screen.dart';
 import 'widgets/feed_avatar.dart';
 import '../../app/app_strings.dart';
+import '../../app/runline_tokens.dart';
 
 class FeedProfileScreen extends StatefulWidget {
   const FeedProfileScreen({
@@ -354,8 +354,8 @@ class _FeedProfileScreenState extends State<FeedProfileScreen> {
                             icon: Icon(
                               Icons.grid_view_outlined,
                               color: _selectedTab == 0
-                                  ? AppColors.primary
-                                  : AppColors.text,
+                                  ? context.tokens.tint
+                                  : context.tokens.label,
                             ),
                           ),
                           IconButton(
@@ -364,8 +364,8 @@ class _FeedProfileScreenState extends State<FeedProfileScreen> {
                             icon: Icon(
                               Icons.map_outlined,
                               color: _selectedTab == 1
-                                  ? AppColors.primary
-                                  : AppColors.text,
+                                  ? context.tokens.tint
+                                  : context.tokens.label,
                             ),
                           ),
                         ],
@@ -400,7 +400,7 @@ class _FeedProfileScreenState extends State<FeedProfileScreen> {
                       final post = _posts[index];
                       final media = post['media'] as List;
                       return Material(
-                        color: const Color(0xFFF5F6FA),
+                        color: context.tokens.skeleton,
                         child: InkWell(
                           key: ValueKey('profile-post-${post['id']}'),
                           onTap: () => _openPost(post),

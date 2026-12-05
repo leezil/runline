@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../../app/app_colors.dart';
 import '../../app/app_spacing.dart';
 import '../running/running_goal.dart';
 import '../../app/app_strings.dart';
+import '../../app/runline_tokens.dart';
 
 enum _GoalType { distance, duration }
 
@@ -83,7 +83,7 @@ class _RunningGoalDialogState extends State<RunningGoalDialog> {
             const SizedBox(height: AppSpacing.md),
             DecoratedBox(
               decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.08),
+                color: context.tokens.soft,
                 borderRadius: BorderRadius.circular(24),
               ),
               child: Padding(
@@ -99,7 +99,7 @@ class _RunningGoalDialogState extends State<RunningGoalDialog> {
                           _displayValue,
                           key: const Key('target-goal-value'),
                           style: TextStyle(
-                            color: AppColors.primary,
+                            color: context.tokens.tint,
                             fontSize: 64,
                             fontWeight: FontWeight.w900,
                             height: 1,

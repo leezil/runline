@@ -344,7 +344,7 @@ class _RouteOption extends StatelessWidget {
                               RunlineIcons.check,
                               size: 13,
                               strokeWidth: 3,
-                              color: Colors.white,
+                              color: t.onStrong,
                               semanticLabel: context.tr('선택됨'),
                             ),
                           )

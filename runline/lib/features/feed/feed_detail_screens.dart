@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../../app/app_colors.dart';
 import '../../app/app_spacing.dart';
 import '../../shared/widgets/test_map_placeholder.dart';
 import 'feed_profile_screen.dart';
 import '../../app/app_strings.dart';
+import '../../app/runline_tokens.dart';
 export 'feed_profile_screen.dart';
 
 class FeedPostDetailScreen extends StatefulWidget {
@@ -143,7 +143,7 @@ class _CommentInput extends StatelessWidget {
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(24),
-                  borderSide: const BorderSide(color: AppColors.border),
+                  borderSide: BorderSide(color: context.tokens.separator),
                 ),
               ),
             ),
@@ -151,7 +151,7 @@ class _CommentInput extends StatelessWidget {
           IconButton(
             onPressed: onSubmit,
             icon: const Icon(Icons.send_outlined),
-            color: AppColors.primary,
+            color: context.tokens.tint,
             tooltip: context.tr('댓글 등록'),
           ),
         ],
@@ -180,7 +180,7 @@ class _FeedPhotoDetailPainter extends CustomPainter {
   }
   @override bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
-class _FeedAvatar extends StatelessWidget { const _FeedAvatar({required this.initial, this.radius = 24}); final String initial; final double radius; @override Widget build(BuildContext context) => CircleAvatar(radius: radius, backgroundColor: const Color(0xFFE6E9FF), child: Text(initial, style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w800, fontSize: radius * .75))); }
+class _FeedAvatar extends StatelessWidget { const _FeedAvatar({required this.initial, this.radius = 24}); final String initial; final double radius; @override Widget build(BuildContext context) => CircleAvatar(radius: radius, backgroundColor: context.tokens.avatarSoft, child: Text(initial, style: TextStyle(color: context.tokens.tint, fontWeight: FontWeight.w800, fontSize: radius * .75))); }
 class _CommentRow extends StatelessWidget {
   const _CommentRow({required this.name, required this.initial, required this.text, required this.likes, required this.onProfileTap});
   final String name, initial, text;

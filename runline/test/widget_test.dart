@@ -43,6 +43,28 @@ void main() {
     expect(find.text('로그인하기'), findsNothing);
   });
 
+  testWidgets('theme setting switches light, dark and device brightness', (
+    tester,
+  ) async {
+    Brightness brightness() =>
+        Theme.of(tester.element(find.byType(MainShell))).brightness;
+
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    await tester.pumpWidget(const RunlineApp());
+    await tester.pumpAndSettle();
+    expect(brightness(), Brightness.dark);
+
+    await AppPreferences.setTheme(AppThemeChoice.light);
+    await tester.pumpAndSettle();
+    expect(brightness(), Brightness.light);
+
+    await AppPreferences.setTheme(AppThemeChoice.dark);
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    await tester.pumpAndSettle();
+    expect(brightness(), Brightness.dark);
+  });
+
   testWidgets('following the device picks Korean only for Korean phones', (
     tester,
   ) async {

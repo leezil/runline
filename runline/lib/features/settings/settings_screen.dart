@@ -420,7 +420,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   _row(
                     context.tr('테마'),
                     RunlineIcons.moon,
-                    value: context.tr('라이트'),
+                    value: switch (AppPreferences.theme.value) {
+                      AppThemeChoice.system => context.tr('기기 설정'),
+                      AppThemeChoice.light => context.tr('라이트'),
+                      AppThemeChoice.dark => context.tr('다크'),
+                    },
                     onTap: () => _openDetail(const ThemeSettingsScreen()),
                   ),
                   _row(
