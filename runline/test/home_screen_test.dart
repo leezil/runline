@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:runline/features/home/running_goal_dialog.dart';
 import 'package:runline/features/home/weekly_goal.dart';
+import 'package:runline/features/route_recommendation/recommended_route.dart';
+import 'package:runline/features/route_recommendation/route_recommendation_screen.dart';
 import 'package:runline/features/running/running_screen.dart';
 import 'package:runline/features/running/running_goal.dart';
 import 'package:runline/features/running/history/running_history_repository.dart';
@@ -12,6 +14,7 @@ import 'package:runline/features/running/running_timer.dart';
 import 'package:runline/main.dart';
 
 import 'running_history_test.dart' show historyFixture;
+import 'running_navigation_integration_test.dart' show course;
 
 void main() {
   testWidgets('empty weekly card hides the history link without any record', (
@@ -167,6 +170,74 @@ void main() {
     expect(find.text('이번 주 목표를 정해볼까요?'), findsNothing);
     expect(goalText(20), findsOneWidget);
     expect(find.textContaining('0 / 4회', findRichText: true), findsOneWidget);
+  });
+
+  Future<void> saveRouteRun(RecommendedRoute route) async {
+    final repository = await RunningHistory.open();
+    final record = historyFixture(status: RunningStatus.finished);
+    await repository.save(
+      RunningRecord(
+        id: 'route-run',
+        startedAt: record.startedAt,
+        updatedAt: record.updatedAt,
+        revision: 1,
+        status: RunningStatus.finished,
+        activeTime: record.activeTime,
+        distanceMeters: record.distanceMeters,
+        points: record.points,
+        segmentStarts: record.segmentStarts,
+        route: route,
+      ),
+    );
+  }
+
+  testWidgets('run again opens the route start screen with the saved course', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await saveRouteRun(course());
+    await tester.pumpWidget(const RunlineApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('home-run-again')));
+    await tester.pumpAndSettle();
+    final start = tester.widget<RouteStartScreen>(
+      find.byType(RouteStartScreen),
+    );
+    expect(start.route.id, course().id);
+    expect(start.route.coordinates, course().coordinates);
+    expect((start.goal as DistanceGoal).distanceKm, course().distanceKm);
+    expect(find.text('준비 중이에요'), findsNothing);
+  });
+
+  testWidgets('run again explains when the saved course cannot run', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final mock = course();
+    await saveRouteRun(
+      RecommendedRoute(
+        id: mock.id,
+        name: mock.name,
+        distanceKm: mock.distanceKm,
+        estimatedDuration: mock.estimatedDuration,
+        coordinates: mock.coordinates,
+        source: RouteDataSource.mock,
+      ),
+    );
+    await tester.pumpWidget(const RunlineApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('home-run-again')));
+    await tester.pump();
+    expect(find.byType(RouteStartScreen), findsNothing);
+    expect(find.text('이 기록의 코스 정보로는 다시 달릴 수 없어요.'), findsOneWidget);
   });
 
   test(

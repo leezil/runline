@@ -4,10 +4,10 @@ import '../../app/app_fonts.dart';
 import '../../app/app_spacing.dart';
 import '../../app/app_theme.dart';
 import '../../app/runline_tokens.dart';
-import '../../shared/widgets/coming_soon.dart';
 import '../../shared/widgets/runline_icon.dart';
 import '../settings/settings_screen.dart';
 import '../route_drawing/route_drawing_screen.dart';
+import '../route_recommendation/route_recommendation_screen.dart';
 import '../running/running_screen.dart';
 import '../running/running_goal.dart';
 import '../running/history/running_record.dart';
@@ -137,6 +137,26 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  /// 최근 루트 '다시 달리기': 기록에 저장된 코스로 루트 러닝 시작 전 화면을 연다.
+  /// 추천 화면의 시작 버튼과 같은 조건(canRun)·같은 목표(코스 거리)를 쓴다.
+  void _runAgain(BuildContext context, RunningRecord record) {
+    final route = record.route;
+    if (route == null || !route.canRun) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.tr('이 기록의 코스 정보로는 다시 달릴 수 없어요.'))),
+      );
+      return;
+    }
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => RouteStartScreen(
+          route: route,
+          goal: RunningGoal.distance(route.distanceKm),
+        ),
+      ),
+    );
+  }
+
   void _openSettings(BuildContext context) => Navigator.of(context)
       .push<void>(MaterialPageRoute(builder: (_) => const SettingsScreen()));
 
@@ -238,8 +258,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             child: _RecentRouteCard(
                               record: record,
                               onOpen: () => _openRecord(context, record),
-                              // TODO: 기능 연결 필요 (시안 03_home) - 최근 루트로 다시 달리기
-                              onRunAgain: () => showComingSoon(context),
+                              onRunAgain: () => _runAgain(context, record),
                             ),
                           );
                         },
@@ -789,6 +808,7 @@ class _RecentRouteCard extends StatelessWidget {
           SizedBox(
             height: 44,
             child: FilledButton(
+              key: const Key('home-run-again'),
               onPressed: onRunAgain,
               style: FilledButton.styleFrom(
                 backgroundColor: t.strong,

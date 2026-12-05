@@ -96,6 +96,8 @@ const stringsEn = <String, String>{
   '자유 러닝': "Free run",
   '이번 주 목표': "This week's goal",
   ' / {0}회': " / {0} runs",
+  '이 기록의 코스 정보로는 다시 달릴 수 없어요.':
+      "This run's course data can't be used to run it again.",
   '이번 주 목표 {0} km 중 {1} km, {2}% 달성':
       "{1} km of this week's {0} km goal, {2}% done",
   '이번 주 목표를 정해볼까요?': "Set a goal for this week?",
