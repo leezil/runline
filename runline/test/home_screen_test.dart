@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:runline/features/home/running_goal_dialog.dart';
+import 'package:runline/features/home/weekly_goal.dart';
 import 'package:runline/features/running/running_screen.dart';
 import 'package:runline/features/running/running_goal.dart';
 import 'package:runline/features/running/history/running_history_repository.dart';
@@ -43,6 +45,119 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(RunningHistoryListScreen), findsOneWidget);
   });
+
+  Future<void> saveRunThisWeek() async {
+    final repository = await RunningHistory.open();
+    final record = historyFixture(status: RunningStatus.finished).toJson();
+    record['startedAt'] = DateTime.now().toUtc().toIso8601String();
+    await repository.save(RunningRecord.fromJson(record));
+  }
+
+  Finder goalText(int km) =>
+      find.textContaining('/ $km km', findRichText: true);
+
+  testWidgets('weekly goal sheet saves to the phone and survives a restart', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await saveRunThisWeek();
+    await tester.pumpWidget(const RunlineApp());
+    await tester.pumpAndSettle();
+    // 저장한 값이 없으면 기본 20 km, 횟수는 숨긴다.
+    expect(goalText(20), findsOneWidget);
+    expect(find.text('이번 주 목표'), findsOneWidget);
+
+    await tester.tap(goalText(20));
+    await tester.pumpAndSettle();
+    expect(find.text('일주일에 달릴 거리'), findsOneWidget);
+    expect(find.text('한 번에 '), findsNothing);
+    expect(find.textContaining('약 5.0km', findRichText: true), findsOneWidget);
+    expect(find.textContaining('이번 주 기록 0.0km 기준 0% 달성'), findsOneWidget);
+
+    // 취소하면 바뀌지 않는다.
+    await tester.tap(find.byKey(const Key('weekly-goal-preset-30')));
+    await tester.pump();
+    await tester.tap(find.text('취소'));
+    await tester.pumpAndSettle();
+    expect(goalText(20), findsOneWidget);
+    expect(
+      (await SharedPreferences.getInstance()).getInt(WeeklyGoalStore.kmKey),
+      isNull,
+    );
+
+    await tester.tap(goalText(20));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('weekly-goal-preset-30')));
+    await tester.pump();
+    await tester.tap(find.byTooltip('러닝 횟수 늘리기'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('목표 거리 늘리기'));
+    await tester.pump();
+    expect(find.textContaining('약 6.2km', findRichText: true), findsOneWidget);
+    await tester.tap(find.byKey(const Key('weekly-goal-save')));
+    await tester.pumpAndSettle();
+    expect(goalText(31), findsOneWidget);
+    expect(find.text('이번 주 목표 · 주 5회'), findsOneWidget);
+    expect(find.text('주 5회 · 31km로 저장했어요'), findsOneWidget);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getInt(WeeklyGoalStore.kmKey), 31);
+    expect(prefs.getInt(WeeklyGoalStore.daysKey), 5);
+
+    // 앱을 껐다 켜도 저장한 목표가 남는다.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(const RunlineApp());
+    await tester.pumpAndSettle();
+    expect(goalText(31), findsOneWidget);
+    expect(find.text('이번 주 목표 · 주 5회'), findsOneWidget);
+  });
+
+  testWidgets('empty weekly card opens the goal sheet too', (tester) async {
+    tester.view.physicalSize = const Size(390, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const RunlineApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('이번 주 목표를 정해볼까요?'));
+    await tester.pumpAndSettle();
+    expect(find.text('일주일에 달릴 거리'), findsOneWidget);
+    // 거리 하한에서는 줄이기 버튼이 꺼진다.
+    for (var i = 0; i < 20; i++) {
+      await tester.tap(find.byTooltip('목표 거리 줄이기'), warnIfMissed: false);
+      await tester.pump();
+    }
+    await tester.pump();
+    expect(
+      find.textContaining('${WeeklyGoal.minKm} km', findRichText: true),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key('weekly-goal-save-top')));
+    await tester.pumpAndSettle();
+    expect(
+      (await SharedPreferences.getInstance()).getInt(WeeklyGoalStore.kmKey),
+      WeeklyGoal.minKm,
+    );
+  });
+
+  test(
+    'weekly goal store falls back to 20 km for missing or broken values',
+    () async {
+      expect(await WeeklyGoalStore.load(), WeeklyGoal.fallback);
+      SharedPreferences.setMockInitialValues({
+        WeeklyGoalStore.kmKey: 0,
+        WeeklyGoalStore.daysKey: 9,
+      });
+      expect(await WeeklyGoalStore.load(), const WeeklyGoal(km: 20));
+      SharedPreferences.setMockInitialValues({
+        WeeklyGoalStore.kmKey: 42,
+        WeeklyGoalStore.daysKey: 3,
+      });
+      expect(await WeeklyGoalStore.load(), const WeeklyGoal(km: 42, days: 3));
+    },
+  );
 
   Future<void> selectType(WidgetTester tester, String label) async {
     await tester.tap(find.text(label));

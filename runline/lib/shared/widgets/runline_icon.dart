@@ -49,6 +49,7 @@ abstract final class RunlineIcons {
   static const people =
       'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z M2 21c0-3.9 3.1-7 7-7s7 3.1 7 7';
   static const calendar = 'M4 5h16v15H4z M4 10h16 M9 3v4 M15 3v4';
+  static const minus = 'M5 12h14';
   static const plus = 'M12 5v14 M5 12h14';
   static const send = 'M5 12h13 M13 6l6 6-6 6';
   static const lock = 'M5 11h14v10H5z M8 11V8a4 4 0 0 1 8 0v3';

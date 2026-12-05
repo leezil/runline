@@ -14,6 +14,7 @@ import '../running/history/running_record.dart';
 import '../running/history/running_record_detail_screen.dart';
 import '../running/history/running_history_repository.dart';
 import 'running_goal_dialog.dart';
+import 'weekly_goal.dart';
 
 /// 홈. 기준 시안: docs/design/RUNLINE_screens/03_home.png
 class HomeScreen extends StatefulWidget {
@@ -30,7 +31,8 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  static const _weeklyGoalKm = 20;
+  /// 이번 주 목표. 폰에 저장한 값을 읽기 전과 저장한 값이 없을 때는 기본 20 km.
+  WeeklyGoal _goal = WeeklyGoal.fallback;
 
   /// START 영역(위 여백 32 + START 176 + 아래 여백 24 + 남는 공간)의 최대 높이.
   /// 393×852에서는 최근 루트 카드가 없고 목표 카드가 작아도 남는 공간이 이보다 작아
@@ -45,6 +47,33 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _loadWeeklyDistance();
     RunningHistory.completedRuns.addListener(_refreshWeeklyDistance);
+    WeeklyGoalStore.load().then((goal) {
+      if (mounted) setState(() => _goal = goal);
+    });
+  }
+
+  /// 이번 주 목표 시트 (시안 05_weekly_goal). 저장하면 폰에 남는다.
+  Future<void> _openGoalSheet(BuildContext context, double? weeklyKm) async {
+    final goal = await showModalBottomSheet<WeeklyGoal>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: context.tokens.card,
+      builder: (_) => WeeklyGoalSheet(initial: _goal, weeklyKm: weeklyKm),
+    );
+    if (goal == null || !context.mounted) return;
+    setState(() => _goal = goal);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    try {
+      await WeeklyGoalStore.save(goal);
+      messenger?.showSnackBar(
+        SnackBar(content: Text('주 ${goal.days}회 · ${goal.km}km로 저장했어요')),
+      );
+    } catch (_) {
+      messenger?.showSnackBar(
+        const SnackBar(content: Text('목표를 폰에 저장하지 못했어요. 다시 시도해주세요.')),
+      );
+    }
   }
 
   @override
@@ -173,22 +202,22 @@ class _HomeScreenState extends State<HomeScreen> {
                           AsyncSnapshot(:final double data) when data > 0 =>
                             _WeeklyGoalProgress(
                               distanceKm: data,
-                              goalKm: _weeklyGoalKm,
-                              // TODO: 기능 연결 필요 (시안 05_weekly_goal) - 이번 주 목표 설정 시트
-                              onTap: () => showComingSoon(context),
+                              goalKm: _goal.km,
+                              days: _goal.days,
+                              onTap: () => _openGoalSheet(context, data),
                               onOpenHistory: () => _openHistory(context),
                             ),
-                          // TODO: 기능 연결 필요 (시안 05_weekly_goal) - 이번 주 목표 설정 시트
-                          AsyncSnapshot(hasData: true) => FutureBuilder<bool>(
-                            future: _hasAnyRecord,
-                            builder: (context, history) => _WeeklyGoalEmpty(
-                              onTap: () => showComingSoon(context),
-                              // 지난 기록이 하나도 없으면 링크를 숨김
-                              onOpenHistory: history.data == true
-                                  ? () => _openHistory(context)
-                                  : null,
+                          AsyncSnapshot(:final double data) =>
+                            FutureBuilder<bool>(
+                              future: _hasAnyRecord,
+                              builder: (context, history) => _WeeklyGoalEmpty(
+                                onTap: () => _openGoalSheet(context, data),
+                                // 지난 기록이 하나도 없으면 링크를 숨김
+                                onOpenHistory: history.data == true
+                                    ? () => _openHistory(context)
+                                    : null,
+                              ),
                             ),
-                          ),
                           _ => const _WeeklyGoalSkeleton(),
                         },
                       ),
@@ -381,10 +410,14 @@ class _WeeklyGoalProgress extends StatelessWidget {
     required this.goalKm,
     required this.onTap,
     required this.onOpenHistory,
+    this.days,
   });
 
   final double distanceKm;
   final int goalKm;
+
+  /// 저장한 주간 횟수. 없으면 "주 N회"를 숨긴다.
+  final int? days;
   final VoidCallback onTap;
   final VoidCallback onOpenHistory;
 
@@ -405,7 +438,7 @@ class _WeeklyGoalProgress extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  '이번 주 목표',
+                  days == null ? '이번 주 목표' : '이번 주 목표 · 주 $days회',
                   style: TextStyle(color: t.secondary, fontSize: 13),
                 ),
               ),
@@ -841,6 +874,293 @@ class _HomeAction extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// 이번 주 목표 시트. 기준 시안: docs/design/RUNLINE_screens/05_weekly_goal.png
+///
+/// 저장을 누르면 고른 목표를 돌려주고, 취소나 바깥을 누르면 null.
+class WeeklyGoalSheet extends StatefulWidget {
+  const WeeklyGoalSheet({super.key, required this.initial, this.weeklyKm});
+
+  final WeeklyGoal initial;
+
+  /// 이번 주 실제 기록(km). 모르면 달성률 줄을 숨긴다.
+  final double? weeklyKm;
+
+  @override
+  State<WeeklyGoalSheet> createState() => _WeeklyGoalSheetState();
+}
+
+class _WeeklyGoalSheetState extends State<WeeklyGoalSheet> {
+  late int _km = widget.initial.km;
+  late int _days = widget.initial.days ?? WeeklyGoal.defaultDays;
+
+  void _save() => Navigator.of(context).pop(WeeklyGoal(km: _km, days: _days));
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final perRun = _km / _days;
+    final weeklyKm = widget.weeklyKm;
+    Widget caption(String text) => Text(
+      text,
+      style: TextStyle(
+        color: t.secondary,
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+      ),
+    );
+    final headerButton = TextButton.styleFrom(
+      foregroundColor: t.tint,
+      textStyle: const TextStyle(fontSize: 17),
+    );
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, AppSpacing.md),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              height: 44,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Text(
+                    '이번 주 목표',
+                    style: TextStyle(
+                      color: t.label,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      style: headerButton,
+                      child: const Text('취소'),
+                    ),
+                  ),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      key: const Key('weekly-goal-save-top'),
+                      onPressed: _save,
+                      style: headerButton.copyWith(
+                        textStyle: const WidgetStatePropertyAll(
+                          TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      child: const Text('저장'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            caption('일주일에 달릴 거리'),
+            const SizedBox(height: AppSpacing.xs),
+            _GoalStepper(
+              label: '목표 거리',
+              value: _km,
+              unit: 'km',
+              min: WeeklyGoal.minKm,
+              max: WeeklyGoal.maxKm,
+              onChanged: (v) => setState(() => _km = v),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Row(
+              children: [
+                for (final (i, km) in const [10, 15, 20, 30].indexed) ...[
+                  if (i > 0) const SizedBox(width: AppSpacing.xs),
+                  Expanded(
+                    child: Semantics(
+                      selected: _km == km,
+                      child: TextButton(
+                        key: ValueKey('weekly-goal-preset-$km'),
+                        onPressed: () => setState(() => _km = km),
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size.fromHeight(44),
+                          backgroundColor: _km == km ? t.strong : t.grouped,
+                          foregroundColor: _km == km ? t.onStrong : t.label,
+                          shape: const StadiumBorder(),
+                          textStyle: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                        child: Text('${km}km'),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            caption('일주일에 달릴 횟수'),
+            const SizedBox(height: AppSpacing.xs),
+            _GoalStepper(
+              label: '러닝 횟수',
+              value: _days,
+              unit: '회',
+              min: WeeklyGoal.minDays,
+              max: WeeklyGoal.maxDays,
+              onChanged: (v) => setState(() => _days = v),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: t.soft,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                children: [
+                  RunlineIcon(RunlineIcons.flag, size: 20, color: t.tint),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text.rich(
+                          TextSpan(
+                            children: [
+                              const TextSpan(text: '한 번에 '),
+                              TextSpan(
+                                text: '약 ${perRun.toStringAsFixed(1)}km',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const TextSpan(text: '씩 달리면 돼요.'),
+                            ],
+                          ),
+                          style: TextStyle(color: t.label, fontSize: 15),
+                        ),
+                        if (weeklyKm != null)
+                          Text(
+                            '이번 주 기록 ${weeklyKm.toStringAsFixed(1)}km 기준 ${(weeklyKm / _km * 100).round().clamp(0, 100)}% 달성',
+                            style: TextStyle(color: t.secondary, fontSize: 15),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (perRun > 12)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.xs),
+                child: Text(
+                  '한 번에 12km가 넘어요. 횟수를 늘리면 부담이 줄어요.',
+                  style: TextStyle(color: t.warnText, fontSize: 13),
+                ),
+              ),
+            const SizedBox(height: 20),
+            FilledButton(
+              key: const Key('weekly-goal-save'),
+              onPressed: _save,
+              style: FilledButton.styleFrom(
+                backgroundColor: t.accent,
+                foregroundColor: t.ink,
+                minimumSize: const Size.fromHeight(52),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                textStyle: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              child: const Text('이 목표로 저장'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 시트의 − 숫자 + 줄.
+class _GoalStepper extends StatelessWidget {
+  const _GoalStepper({
+    required this.label,
+    required this.value,
+    required this.unit,
+    required this.min,
+    required this.max,
+    required this.onChanged,
+  });
+
+  final String label;
+  final int value;
+  final String unit;
+  final int min;
+  final int max;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    Widget button(String tooltip, String icon, int? next) => IconButton(
+      tooltip: tooltip,
+      onPressed: next == null ? null : () => onChanged(next),
+      style: IconButton.styleFrom(
+        backgroundColor: t.grouped,
+        disabledBackgroundColor: t.grouped.withValues(alpha: .5),
+        fixedSize: const Size(56, 56),
+      ),
+      icon: RunlineIcon(
+        icon,
+        size: 22,
+        strokeWidth: 2.6,
+        color: next == null ? t.tertiary : t.label,
+      ),
+    );
+    return Row(
+      children: [
+        button(
+          '$label 줄이기',
+          RunlineIcons.minus,
+          value > min ? value - 1 : null,
+        ),
+        Expanded(
+          child: Semantics(
+            liveRegion: true,
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: '$value',
+                    style: const TextStyle(
+                      fontSize: 48,
+                      fontWeight: FontWeight.w700,
+                      height: 1,
+                    ),
+                  ),
+                  TextSpan(
+                    text: ' $unit',
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: t.label,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+        ),
+        button('$label 늘리기', RunlineIcons.plus, value < max ? value + 1 : null),
+      ],
     );
   }
 }
