@@ -16,7 +16,7 @@ import 'running_map_data.dart';
 /// 실제 위치의 지도는 아니다. 카카오는 앱에서 쓸 수 있는 정적 지도 이미지 URL을
 /// 제공하지 않는다(웹 JS SDK의 StaticMap만 있음).
 ///
-/// - 루트 러닝: 코스 모양(연한 핑크) 위에 달린 길(진한 핑크).
+/// - 루트 러닝: 코스 모양(연한 핑크, 다크는 조금 더 진하게) 위에 달린 길(진한 핑크).
 /// - 자유·목표 러닝: GPS 기록이 있으면 달린 길.
 /// - 그릴 경로가 없으면 러닝 아이콘과 "이동 기록 없음".
 class RecordThumbnail extends StatelessWidget {
@@ -36,6 +36,9 @@ class RecordThumbnail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    // 다크 지도 배경 위에서는 45% 핑크가 탁한 보라로 보여서 더 진하게 칠한다.
+    // 달린 길(100% 핑크 + 테두리)과는 여전히 구분된다.
+    final dark = t.mapBg.computeLuminance() < .5;
     final course = record.route?.coordinates ?? const <LatLng>[];
     final track = gpsSegments(
       record.points,
@@ -56,7 +59,7 @@ class RecordThumbnail extends StatelessWidget {
                 road: t.mapRoad,
                 park: t.mapPark,
                 river: t.mapRiver,
-                course: t.accent.withValues(alpha: .45),
+                course: t.accent.withValues(alpha: dark ? .7 : .45),
                 track: t.accent,
                 outline: t.tint,
               ),
