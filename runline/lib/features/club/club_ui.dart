@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/app_spacing.dart';
 import '../../app/runline_tokens.dart';
 import '../../shared/media/runline_api.dart';
 import '../../shared/widgets/runline_icon.dart';
@@ -125,14 +126,60 @@ class _ClubSessionGateState extends State<ClubSessionGate> {
       final changed =
           !widget.allowAccountSwitch && _account != widget.api.session.userId;
       if (!signedIn || changed) {
-        return Scaffold(
-          appBar: AppBar(title: Text(context.tr('클럽'))),
-          body: Center(
+        final message = Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Text(
               signedIn
                   ? context.tr('계정이 변경되었어요. 클럽 홈으로 돌아가주세요.')
                   : context.tr('로그인 후 클럽을 이용해주세요.'),
+              textAlign: TextAlign.center,
             ),
+          ),
+        );
+        // 클럽 안쪽 화면(뒤로 갈 곳이 있음)은 뒤로 버튼이 있는 앱바를 그대로 쓴다.
+        if (Navigator.of(context).canPop()) {
+          return Scaffold(
+            appBar: AppBar(title: Text(context.tr('클럽'))),
+            body: message,
+          );
+        }
+        // 클럽 탭: 피드·내 루트·활동처럼 큰 제목을 본문 최대 폭 안 왼쪽에 둔다.
+        final t = context.tokens;
+        return Material(
+          key: const Key('club-signed-out'),
+          color: t.bg,
+          child: Column(
+            children: [
+              Center(
+                heightFactor: 1,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: AppLayout.maxContentWidth,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 8, 0),
+                    child: SizedBox(
+                      height: 52,
+                      child: Align(
+                        alignment: Alignment.bottomLeft,
+                        child: Text(
+                          context.tr('클럽'),
+                          style: TextStyle(
+                            color: t.label,
+                            fontSize: 34,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -.4,
+                            height: 41 / 34,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(child: message),
+            ],
           ),
         );
       }

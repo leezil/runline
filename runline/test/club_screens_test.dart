@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:runline/app/app_theme.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:runline/features/auth/runline_auth.dart';
@@ -403,6 +404,35 @@ void main() {
       // 제목 왼쪽 끝 = 본문 목록 안쪽 여백(16)이 시작하는 곳
       final list = tester.getRect(find.byType(ClubPagedList));
       expect(tester.getRect(find.text('클럽').first).left, list.left + 16);
+    });
+  }
+
+  for (final width in [393.0, 1000.0]) {
+    testWidgets('signed-out club tab uses the tab title style at $width', (
+      tester,
+    ) async {
+      tester.view.physicalSize = Size(width, 852);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final api = RunlineApi(
+        session: UiAuth()..logout(),
+        baseUri: Uri.parse('https://api.example.com'),
+        client: MockClient((_) async => http.Response('', 500)),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.dark,
+          home: Scaffold(body: ClubScreen(api: api)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('로그인 후 클럽을 이용해주세요.'), findsOneWidget);
+      // 탭 화면은 앱바 대신 피드·내 루트·활동과 같은 큰 제목
+      expect(find.byType(AppBar), findsNothing);
+      final title = find.text('클럽');
+      expect(tester.widget<Text>(title).style!.fontSize, 34);
+      final left = width < 600 ? 16.0 : (width - 600) / 2 + 16;
+      expect(tester.getRect(title).left, left);
     });
   }
 
