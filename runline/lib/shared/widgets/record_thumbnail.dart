@@ -48,6 +48,7 @@ class RecordThumbnail extends StatelessWidget {
         children: [
           CustomPaint(
             painter: _ThumbnailPainter(
+              backdrop: MapBackdrop.forId(record.id),
               course: course.length > 1 ? course : const [],
               track: track,
               colors: _ThumbnailColors(
@@ -122,6 +123,7 @@ class _ThumbnailColors {
 
 class _ThumbnailPainter extends CustomPainter {
   _ThumbnailPainter({
+    required this.backdrop,
     required this.course,
     required this.track,
     required this.colors,
@@ -132,6 +134,7 @@ class _ThumbnailPainter extends CustomPainter {
   final List<List<LatLng>> track;
   final _ThumbnailColors colors;
   final double strokeWidth;
+  final MapBackdrop backdrop;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -211,7 +214,8 @@ class _ThumbnailPainter extends CustomPainter {
     }
   }
 
-  /// 시안 MapBase(390×300)를 칸에 꽉 차게(slice) 맞춰 그린다.
+  /// 시안 MapBase(390×300)처럼 그리되, 기록마다 정해진 [backdrop] 배치로
+  /// 칸에 꽉 차게(slice) 맞춰 그린다.
   void _paintBackdrop(Canvas canvas, Size size) {
     canvas.drawRect(Offset.zero & size, Paint()..color = colors.background);
     final scale = math.max(size.width / 390, size.height / 300);
@@ -222,41 +226,41 @@ class _ThumbnailPainter extends CustomPainter {
         (size.height - 300 * scale) / 2,
       )
       ..scale(scale);
+    if (backdrop.mirrored) {
+      canvas
+        ..translate(390, 0)
+        ..scale(-1, 1);
+    }
+    final river = backdrop.river;
     canvas.drawPath(
       Path()
-        ..moveTo(-20, 255)
-        ..cubicTo(80, 230, 150, 285, 260, 262)
-        ..cubicTo(370, 239, 400, 230, 420, 246)
+        ..moveTo(-20, river.$1)
+        ..cubicTo(
+          80,
+          river.$1 - river.$2,
+          150,
+          river.$1 + river.$3,
+          260,
+          river.$1 + 7,
+        )
+        ..cubicTo(370, river.$1 - 16, 400, river.$1 - 25, 420, river.$1 - 9)
         ..lineTo(420, 320)
         ..lineTo(-20, 320)
         ..close(),
       Paint()..color = colors.river,
     );
     final park = Paint()..color = colors.park;
-    canvas
-      ..drawRRect(
-        RRect.fromLTRBR(22, 30, 92, 82, const Radius.circular(10)),
-        park,
-      )
-      ..drawRRect(
-        RRect.fromLTRBR(300, 150, 378, 216, const Radius.circular(12)),
+    for (final rect in backdrop.parks) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(rect, const Radius.circular(11)),
         park,
       );
+    }
     final road = Paint()
       ..color = colors.road
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
-    for (final (from, to, width) in const [
-      (Offset(-10, 60), Offset(400, 96), 12.0),
-      (Offset(-10, 190), Offset(400, 168), 10.0),
-      (Offset(120, -10), Offset(150, 320), 10.0),
-      (Offset(270, -10), Offset(250, 320), 12.0),
-      (Offset(-10, 128), Offset(400, 132), 5.0),
-      (Offset(60, -10), Offset(40, 320), 5.0),
-      (Offset(200, -10), Offset(205, 320), 5.0),
-      (Offset(340, -10), Offset(330, 320), 5.0),
-      (Offset(-10, 236), Offset(400, 220), 5.0),
-    ]) {
+    for (final (from, to, width) in backdrop.roads) {
       canvas.drawLine(from, to, road..strokeWidth = width);
     }
     canvas.restore();
@@ -267,5 +271,95 @@ class _ThumbnailPainter extends CustomPainter {
       !identical(oldDelegate.course, course) ||
       oldDelegate.track.length != track.length ||
       oldDelegate.colors != colors ||
+      oldDelegate.backdrop != backdrop ||
       oldDelegate.strokeWidth != strokeWidth;
+}
+
+/// 썸네일 지도 배경 배치 (390×300 기준). 기록 id로 정해져서
+/// 같은 기록은 항상 같은 무늬, 다른 기록은 도로 각도·공원·강 위치가 조금씩 다르다.
+@immutable
+class MapBackdrop {
+  const MapBackdrop._({
+    required this.seed,
+    required this.roads,
+    required this.parks,
+    required this.river,
+    required this.mirrored,
+  });
+
+  /// [id]의 FNV-1a 해시로 배치를 만든다 (실행·기기와 무관하게 항상 같은 값).
+  factory MapBackdrop.forId(String id) {
+    var hash = 0x811c9dc5;
+    for (final unit in id.codeUnits) {
+      // FNV 소수 0x01000193 = 2^24 + 0x193. 웹(JS 숫자)에서도 정밀도를 잃지 않게
+      // 나눠 곱하고 32비트로 자른다.
+      final x = hash ^ unit;
+      hash = (x * 0x193 + ((x & 0xff) << 24)) & 0xffffffff;
+    }
+    final random = math.Random(hash);
+    double jitter(double range) => (random.nextDouble() * 2 - 1) * range;
+
+    // 큰 도로 4개(가로 2·세로 2)와 작은 도로 5개. 시안 위치에서 위치·기울기를 흔든다.
+    final roads = <(Offset, Offset, double)>[];
+    for (final (y, width) in [(78.0, 12.0), (179.0, 10.0)]) {
+      final base = y + jitter(22);
+      final tilt = jitter(28);
+      roads.add((Offset(-10, base - tilt), Offset(400, base + tilt), width));
+    }
+    for (final (x, width) in [(135.0, 10.0), (260.0, 12.0)]) {
+      final base = x + jitter(26);
+      final tilt = jitter(24);
+      roads.add((Offset(base - tilt, -10), Offset(base + tilt, 320), width));
+    }
+    for (final y in [128.0, 228.0]) {
+      final base = y + jitter(14);
+      final tilt = jitter(14);
+      roads.add((Offset(-10, base - tilt), Offset(400, base + tilt), 5));
+    }
+    for (final x in [50.0, 202.0, 335.0]) {
+      final base = x + jitter(18);
+      final tilt = jitter(14);
+      roads.add((Offset(base - tilt, -10), Offset(base + tilt, 320), 5));
+    }
+
+    // 공원 2개: 왼쪽 위 / 오른쪽 가운데 근처에서 위치·크기를 흔든다.
+    final parks = [
+      Rect.fromLTWH(
+        22 + jitter(18),
+        30 + jitter(16),
+        62 + jitter(14),
+        48 + jitter(10),
+      ),
+      Rect.fromLTWH(
+        298 + jitter(22),
+        142 + jitter(26),
+        72 + jitter(14),
+        60 + jitter(12),
+      ),
+    ];
+
+    return MapBackdrop._(
+      seed: hash,
+      roads: List.unmodifiable(roads),
+      parks: List.unmodifiable(parks),
+      // (강 기준 높이, 첫 굽이 위로, 첫 굽이 아래로)
+      river: (250 + jitter(18), 25 + jitter(14), 30 + jitter(14)),
+      mirrored: random.nextBool(),
+    );
+  }
+
+  /// 같은 배치인지 비교할 때 쓰는 해시 값.
+  final int seed;
+  final List<(Offset, Offset, double)> roads;
+  final List<Rect> parks;
+  final (double, double, double) river;
+
+  /// 좌우를 뒤집어 그릴지 (공원·강 굽이 방향이 달라 보이게).
+  final bool mirrored;
+
+  @override
+  bool operator ==(Object other) => other is MapBackdrop && other.seed == seed;
+
+  @override
+  int get hashCode => seed;
 }

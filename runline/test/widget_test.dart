@@ -245,6 +245,27 @@ void main() {
       expect(find.text('이동 기록 없음'), findsOneWidget);
     });
   }
+
+  test('thumbnail map backdrop is fixed per record id', () {
+    final a = MapBackdrop.forId('record-a');
+    final again = MapBackdrop.forId('record-a');
+    expect(a, again);
+    expect(again.roads, a.roads);
+    expect(again.parks, a.parks);
+    expect(again.river, a.river);
+    expect(again.mirrored, a.mirrored);
+
+    // 다른 기록은 도로·공원·강 배치가 다르다.
+    final others = [
+      for (var i = 0; i < 8; i++) MapBackdrop.forId('record-$i'),
+    ];
+    expect(others.map((b) => b.seed).toSet(), hasLength(others.length));
+    for (final other in others) {
+      expect(other.roads, isNot(a.roads));
+      expect(other.parks, isNot(a.parks));
+      expect(other.river, isNot(a.river));
+    }
+  });
 }
 
 class _TestAuthentication implements TabAuthentication {
