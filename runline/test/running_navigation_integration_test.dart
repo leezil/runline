@@ -7,6 +7,7 @@ import 'package:runline/features/running/running_controller.dart';
 import 'package:runline/features/running/running_location.dart';
 import 'package:runline/features/running/running_timer.dart';
 import 'package:runline/features/running/running_screen.dart';
+import 'package:runline/features/running/running_tabs.dart';
 import 'package:runline/features/running/route_navigation.dart';
 import 'package:runline/features/running/history/running_record.dart';
 import 'package:runline/features/running/history/running_history_repository.dart';
@@ -42,30 +43,43 @@ GpsPoint point(
 
 void main() {
   for (final useBack in [false, true]) {
-    testWidgets('completed course returns to home (back: $useBack)', (tester) async {
+    testWidgets('completed course returns to home (back: $useBack)', (
+      tester,
+    ) async {
       final navigator = GlobalKey<NavigatorState>();
       final source = FakeRunningLocation();
-      await tester.pumpWidget(MaterialApp(
-        navigatorKey: navigator,
-        home: const Scaffold(body: Text('홈')),
-      ));
-      navigator.currentState!.push(MaterialPageRoute<void>(
-        builder: (_) => const Scaffold(body: Text('추천 코스 선택')),
-      ));
-      await tester.pumpAndSettle();
-      navigator.currentState!.push(MaterialPageRoute<void>(
-        builder: (_) => RunningScreen(
-          selectedRoute: course(),
-          location: source,
-          history: FakeRunningHistory(),
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: navigator,
+          home: const Scaffold(body: Text('홈')),
         ),
-      ));
+      );
+      navigator.currentState!.push(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('추천 코스 선택')),
+        ),
+      );
+      await tester.pumpAndSettle();
+      navigator.currentState!.push(
+        MaterialPageRoute<void>(
+          builder: (_) => RunningScreen(
+            selectedRoute: course(),
+            location: source,
+            history: FakeRunningHistory(),
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('종료'));
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pumpAndSettle();
       expect(find.text('러닝 결과'), findsOneWidget);
-      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, '확인')).onPressed, isNotNull);
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, '확인'))
+            .onPressed,
+        isNotNull,
+      );
       if (useBack) {
         await tester.binding.handlePopRoute();
       } else {
@@ -77,6 +91,109 @@ void main() {
       await source.controller.close();
     });
   }
+  testWidgets(
+    'route run uses a full map page with progress, side buttons and split page',
+    (tester) async {
+      final source = FakeRunningLocation();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RunningScreen(
+            selectedRoute: course(),
+            location: source,
+            history: FakeRunningHistory(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      // 자유 러닝의 기록·지도·구간 페이스 탭 대신 지도 화면이 바로 보인다.
+      expect(find.byType(RouteRunningDashboard), findsOneWidget);
+      expect(find.byType(RunningDashboard), findsNothing);
+      expect(find.text('기록'), findsNothing);
+      RunlineMapView map() =>
+          tester.widget<RunlineMapView>(find.byType(RunlineMapView));
+      expect(map().routeRun, isTrue);
+      expect(map().routeCoordinates, course().coordinates);
+      expect(find.byKey(const Key('course-progress')), findsOneWidget);
+      expect(find.text('0%'), findsOneWidget);
+      expect(find.byKey(const Key('route-guidance')), findsOneWidget);
+      for (final label in ['시간', '거리(km)', '페이스']) {
+        expect(find.text(label), findsOneWidget);
+      }
+      // 기능이 없는 '지도 어둡게'·'음성 안내' 버튼은 없다.
+      expect(find.byTooltip('화면 잠금'), findsOneWidget);
+      expect(find.byTooltip('지도 표시'), findsOneWidget);
+      expect(find.byKey(const Key('recenter-location')), findsOneWidget);
+
+      // 달리면 진행률과 달린 선이 지도에 들어간다.
+      final now = DateTime.now();
+      source.controller.add(
+        GpsPoint(0, 0, 3, now.subtract(const Duration(seconds: 9))),
+      );
+      await tester.pump();
+      source.controller.add(
+        GpsPoint(0, 20 / 111195, 3, now.subtract(const Duration(seconds: 1))),
+      );
+      await tester.pump();
+      expect(map().currentPosition, isNotNull);
+      expect(map().trackSegments.single, hasLength(2));
+      expect(find.text('20%'), findsOneWidget);
+
+      // 내 위치 버튼은 예전처럼 따라가기를 다시 켠다.
+      map().onUserGesture!();
+      await tester.pump();
+      expect(map().followLocation, isFalse);
+      await tester.tap(find.byKey(const Key('recenter-location')));
+      await tester.pump();
+      expect(map().followLocation, isTrue);
+      expect(map().recenterToken, 1);
+
+      // 화면 잠금은 일시정지·종료를 막는다.
+      await tester.tap(find.byTooltip('화면 잠금'));
+      await tester.pump();
+      expect(find.text('화면이 잠겨 있어요 · 자물쇠를 눌러 풀어요'), findsOneWidget);
+      await tester.tap(find.byTooltip('일시정지'), warnIfMissed: false);
+      await tester.pump();
+      expect(find.byTooltip('일시정지'), findsOneWidget);
+      await tester.tap(find.byTooltip('화면 잠금 해제'));
+      await tester.pump();
+
+      // 시트를 옆으로 밀거나 점을 누르면 구간 페이스 페이지가 나온다.
+      double page() => tester
+          .widget<PageView>(
+            find.descendant(
+              of: find.byType(RouteRunningDashboard),
+              matching: find.byType(PageView),
+            ),
+          )
+          .controller!
+          .page!;
+      expect(page(), 0);
+      expect(find.text('가장 빠른 구간'), findsNothing);
+      await tester.fling(
+        find.byKey(const Key('route-run-sheet')),
+        const Offset(-300, 0),
+        1000,
+      );
+      await tester.pumpAndSettle();
+      expect(page(), 1);
+      expect(find.text('가장 빠른 구간'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('route-run-page-0')));
+      await tester.pumpAndSettle();
+      expect(page(), 0);
+      await tester.tap(find.byKey(const ValueKey('route-run-page-1')));
+      await tester.pumpAndSettle();
+      expect(page(), 1);
+
+      // 일시정지는 예전과 같다.
+      await tester.tap(find.byTooltip('일시정지'));
+      await tester.pump();
+      expect(find.byTooltip('재개'), findsOneWidget);
+      expect(find.text('일시정지'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await source.controller.close();
+    },
+  );
   testWidgets(
     'storage open failure can be retried after finish without discarding GPS',
     (tester) async {

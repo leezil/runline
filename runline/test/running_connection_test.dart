@@ -51,8 +51,8 @@ void main() {
       final screen = tester.widget<RunningScreen>(find.byType(RunningScreen));
       expect(screen.selectedRoute, same(selected));
       expect(find.text('${selected.name} · 6.2km'), findsOneWidget);
-      await tester.tap(find.text('지도'));
-      await tester.pumpAndSettle();
+      // 루트 러닝은 탭 없이 지도가 첫 화면이다.
+      expect(find.text('지도'), findsNothing);
       final map = tester.widget<RunlineMapView>(find.byType(RunlineMapView));
       expect(map.routeCoordinates, same(selected.coordinates));
       expect(map.routeCoordinates.first.latitude, 37.5);

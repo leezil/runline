@@ -8,6 +8,7 @@ import '../facilities/facility_controller.dart';
 import '../facilities/facility_controls.dart';
 
 import '../../app/app_spacing.dart';
+import '../../shared/widgets/runline_icon.dart';
 import '../../shared/widgets/runline_map_view.dart';
 import 'running_timer.dart';
 import 'running_goal.dart';
@@ -281,7 +282,12 @@ class _RunningScreenState extends State<RunningScreen>
   }
 
   /// 러닝 중 화면 (시안 10~12). 버튼 동작·활성 조건은 이전 화면과 같다.
-  Widget _dashboard(RouteNavigation? nav, Widget map, Widget gpsStatus) {
+  Widget _dashboard(
+    RouteNavigation? nav,
+    Widget map,
+    Widget gpsStatus, {
+    required Widget mapView,
+  }) {
     final status = _timer.status;
     final active = status == RunningStatus.running;
     final ready = status == RunningStatus.ready;
@@ -349,6 +355,52 @@ class _RunningScreenState extends State<RunningScreen>
       );
     }
 
+    // 루트 러닝은 지도를 전체에 까는 화면을 따로 쓴다. 버튼 동작은 위에서 정한 그대로다.
+    if (nav != null) {
+      final t = context.tokens;
+      return RouteRunningDashboard(
+        status: switch (status) {
+          RunningStatus.running => '러닝 중',
+          RunningStatus.paused => '일시정지',
+          _ => '러닝 시작 준비',
+        },
+        statusColor: switch (status) {
+          RunningStatus.running => t.tint,
+          RunningStatus.paused => RunningColors.paused,
+          _ => t.secondary,
+        },
+        planLabel: Text(
+          '${_route!.name} · ${_km(_route!.distanceKm)}',
+          key: const Key('running-mode'),
+        ),
+        gpsStatus: gpsStatus,
+        distanceKm: distanceKm,
+        elapsed: _timer.formattedElapsed,
+        pace: _run.pace,
+        measurement: _run.measurement,
+        map: mapView,
+        controls: controls,
+        progress: nav.progress,
+        guidance: _routeGuidance(nav),
+        mapButtons: [
+          FacilityControls(controller: _facilities),
+          RouteMapButton(
+            key: const Key('recenter-location'),
+            tooltip: _following ? '현재 위치 추적 중' : '현재 위치로 돌아가기',
+            icon: RunlineIcons.location,
+            selected: _following,
+            onPressed: _run.currentPosition == null
+                ? null
+                : () => setState(() {
+                    _following = true;
+                    _recenter++;
+                  }),
+          ),
+        ],
+        notices: _notices(sub: t.secondary),
+      );
+    }
+
     return RunningDashboard(
       status: switch (status) {
         RunningStatus.running => '러닝 중',
@@ -380,70 +432,72 @@ class _RunningScreenState extends State<RunningScreen>
           ? null
           : RunningRouteInfo(
               progress: nav.progress,
-              guidance: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    !nav.passageReliable &&
-                            _timer.status == RunningStatus.running
-                        ? '정확한 GPS 신호를 기다리고 있어요. 코스 통과 판정을 잠시 미뤄요.'
-                        : nav.offRoute
-                        ? '추천 코스를 벗어났어요. 핑크 코스로 돌아가세요.'
-                        : nav.completed
-                        ? '코스를 완주했어요.'
-                        : '코스 시작점에서 순서대로 달려주세요. 주황 화살표가 다음 방향이에요.',
-                    key: const Key('route-guidance'),
-                  ),
-                  Text(
-                    '코스 통과 ${(nav.passedMeters / 1000).toStringAsFixed(2)}km · 남은 코스 ${(nav.remainingMeters / 1000).toStringAsFixed(2)}km',
-                    key: const Key('course-distances'),
-                  ),
-                ],
-              ),
+              guidance: _routeGuidance(nav),
             ),
-      notices: [
-        if (_loadingHistory)
-          const Text(
-            '저장된 러닝 확인 중',
-            style: TextStyle(color: RunningColors.sub, fontSize: 13),
-          ),
-        if (_storageError)
-          Container(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              AppSpacing.sm,
-              AppSpacing.xs,
-              AppSpacing.sm,
-            ),
-            decoration: BoxDecoration(
-              color: RunlinePalette.darkWarnBg,
-              borderRadius: BorderRadius.circular(AppRadius.md),
-            ),
-            child: Row(
-              children: [
-                const Expanded(
-                  child: Text(
-                    '기록을 저장하지 못했어요. 저장 공간과 브라우저 설정을 확인해주세요.',
-                    key: Key('running-storage-error'),
-                    style: TextStyle(
-                      color: RunlinePalette.darkWarnText,
-                      fontSize: 13,
-                    ),
-                  ),
-                ),
-                TextButton(
-                  onPressed: _retryingStorage ? null : _retryStorage,
-                  style: TextButton.styleFrom(
-                    foregroundColor: RunlinePalette.darkWarnText,
-                  ),
-                  child: const Text('저장 다시 시도'),
-                ),
-              ],
-            ),
-          ),
-      ],
+      notices: _notices(),
     );
   }
+
+  /// 루트 안내 문구 (루트 러닝 화면 공용).
+  Widget _routeGuidance(RouteNavigation nav) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        !nav.passageReliable && _timer.status == RunningStatus.running
+            ? '정확한 GPS 신호를 기다리고 있어요. 코스 통과 판정을 잠시 미뤄요.'
+            : nav.offRoute
+            ? '추천 코스를 벗어났어요. 핑크 코스로 돌아가세요.'
+            : nav.completed
+            ? '코스를 완주했어요.'
+            : '코스 시작점에서 순서대로 달려주세요. 주황 화살표가 다음 방향이에요.',
+        key: const Key('route-guidance'),
+      ),
+      Text(
+        '코스 통과 ${(nav.passedMeters / 1000).toStringAsFixed(2)}km · 남은 코스 ${(nav.remainingMeters / 1000).toStringAsFixed(2)}km',
+        key: const Key('course-distances'),
+      ),
+    ],
+  );
+
+  /// 저장 확인 중·저장 실패 안내 (러닝 중 화면 공용).
+  List<Widget> _notices({Color sub = RunningColors.sub}) => [
+    if (_loadingHistory)
+      Text('저장된 러닝 확인 중', style: TextStyle(color: sub, fontSize: 13)),
+    if (_storageError)
+      Container(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          AppSpacing.sm,
+          AppSpacing.xs,
+          AppSpacing.sm,
+        ),
+        decoration: BoxDecoration(
+          color: RunlinePalette.darkWarnBg,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
+        child: Row(
+          children: [
+            const Expanded(
+              child: Text(
+                '기록을 저장하지 못했어요. 저장 공간과 브라우저 설정을 확인해주세요.',
+                key: Key('running-storage-error'),
+                style: TextStyle(
+                  color: RunlinePalette.darkWarnText,
+                  fontSize: 13,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: _retryingStorage ? null : _retryStorage,
+              style: TextButton.styleFrom(
+                foregroundColor: RunlinePalette.darkWarnText,
+              ),
+              child: const Text('저장 다시 시도'),
+            ),
+          ],
+        ),
+      ),
+  ];
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -451,34 +505,34 @@ class _RunningScreenState extends State<RunningScreen>
     builder: (context, _) {
       final nav = _run.navigation;
       final finished = _timer.status == RunningStatus.finished;
+      final mapView = Semantics(
+        label: '러닝 지도',
+        child: RunlineMapView(
+          facilities: _facilities.items,
+          onBoundsChanged: _facilities.updateBounds,
+          onFacilityTap: (facility) => showFacilityDetails(context, facility),
+          routeCoordinates: _route?.canRun == true
+              ? _route!.coordinates
+              : const [],
+          currentPosition: _run.currentPosition,
+          trackSegments: _run.trackSegments,
+          completedRouteSegments: nav?.completedSegments ?? const [],
+          directionCoordinates: nav?.directionCoordinates ?? const [],
+          remainingRouteSegments: nav?.unpassedSegments,
+          routeRun: nav != null,
+          followLocation: _following,
+          recenterToken: _recenter,
+          onUserGesture: () {
+            if (_following) {
+              setState(() => _following = false);
+            }
+          },
+        ),
+      );
       final map = Stack(
         fit: StackFit.expand,
         children: [
-          Semantics(
-            label: '러닝 지도',
-            child: RunlineMapView(
-              facilities: _facilities.items,
-              onBoundsChanged: _facilities.updateBounds,
-              onFacilityTap: (facility) =>
-                  showFacilityDetails(context, facility),
-              routeCoordinates: _route?.canRun == true
-                  ? _route!.coordinates
-                  : const [],
-              currentPosition: _run.currentPosition,
-              trackSegments: _run.trackSegments,
-              completedRouteSegments: nav?.completedSegments ?? const [],
-              directionCoordinates: nav?.directionCoordinates ?? const [],
-              remainingRouteSegments: nav?.unpassedSegments,
-              routeRun: nav != null,
-              followLocation: _following,
-              recenterToken: _recenter,
-              onUserGesture: () {
-                if (_following) {
-                  setState(() => _following = false);
-                }
-              },
-            ),
-          ),
+          mapView,
           // 지도 위쪽 양끝은 거리·시간 표시가 쓰고, 아래쪽은 하단 조작 버튼에 가려질 수 있어
           // 지도 버튼은 오른쪽 위 시간 표시 아래에 세로로 둔다.
           Positioned(
@@ -530,11 +584,15 @@ class _RunningScreenState extends State<RunningScreen>
             if (leave && mounted) Navigator.of(this.context).pop();
           },
           child: AnnotatedRegion<SystemUiOverlayStyle>(
-            value: SystemUiOverlayStyle.light,
+            // 루트 러닝은 밝은 지도 위라 상태 표시줄 글자를 어둡게 둔다.
+            value: nav != null
+                ? SystemUiOverlayStyle.dark
+                : SystemUiOverlayStyle.light,
             child: _dashboard(
               nav,
               map,
               Text(gpsMessage, key: const Key('gps-status'), maxLines: 2),
+              mapView: mapView,
             ),
           ),
         );

@@ -115,17 +115,6 @@ class _RunningDashboardState extends State<RunningDashboard> {
   int _page = 0;
   bool _locked = false;
   bool _showFinishHint = false;
-  int _splitPointCount = -1;
-  List<Duration> _splits = const [];
-
-  /// 측정 지점 수가 바뀔 때만 구간을 다시 계산한다.
-  List<Duration> _splitsOf(RunningMeasurement measurement) {
-    if (_splitPointCount != measurement.pointCount) {
-      _splitPointCount = measurement.pointCount;
-      _splits = _buildSplits(measurement);
-    }
-    return _splits;
-  }
 
   @override
   void dispose() {
@@ -430,70 +419,12 @@ class _RunningDashboardState extends State<RunningDashboard> {
     );
   }
 
-  Widget _splitPage() {
-    final splits = _splitsOf(widget.measurement);
-    final fastest = splits.isEmpty
-        ? null
-        : splits.reduce((a, b) => a <= b ? a : b);
-    final completedKm = splits.length;
-    final currentKm = (widget.distanceKm - completedKm).clamp(0.0, 1.0);
-    const divider = Divider(
-      height: .5,
-      thickness: .5,
-      color: RunningColors.separator,
-    );
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, AppSpacing.md, 20, _bottomInset),
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: _SummaryCard(label: '평균 페이스', value: widget.pace),
-            ),
-            const SizedBox(width: AppSpacing.xs),
-            Expanded(
-              child: _SummaryCard(
-                label: '가장 빠른 구간',
-                value: fastest == null ? '--' : _formatPace(fastest),
-                accent: fastest != null,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          child: ColoredBox(
-            color: RunningColors.card,
-            child: Column(
-              children: [
-                for (final (index, split) in splits.indexed) ...[
-                  if (index > 0) divider,
-                  _SplitRow(
-                    km: index + 1,
-                    // 가장 빠른 구간을 가득 찬 막대로 두고 나머지는 상대 길이로 그린다.
-                    fraction: fastest!.inMicroseconds / split.inMicroseconds,
-                    pace: _formatPace(split),
-                    fastest: split == fastest,
-                  ),
-                ],
-                if (splits.isNotEmpty) divider,
-                _CurrentSplitRow(km: completedKm + 1, distanceKm: currentKm),
-              ],
-            ),
-          ),
-        ),
-        if (splits.isEmpty) ...[
-          const SizedBox(height: AppSpacing.sm),
-          const Text(
-            '1km를 달리면 첫 구간 기록이 생겨요',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: RunningColors.sub, fontSize: 13),
-          ),
-        ],
-      ],
-    );
-  }
+  Widget _splitPage() => RunningSplitPage(
+    measurement: widget.measurement,
+    distanceKm: widget.distanceKm,
+    pace: widget.pace,
+    bottomInset: _bottomInset,
+  );
 
   Widget _controls(double bottomPadding) {
     final controls = widget.controls;
@@ -590,6 +521,107 @@ class _RunningDashboardState extends State<RunningDashboard> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// 구간 페이스 페이지 (시안 12). 자유·목표 러닝과 루트 러닝이 같이 쓴다.
+class RunningSplitPage extends StatefulWidget {
+  const RunningSplitPage({
+    super.key,
+    required this.measurement,
+    required this.distanceKm,
+    required this.pace,
+    required this.bottomInset,
+  });
+
+  final RunningMeasurement measurement;
+  final double distanceKm;
+  final String pace;
+
+  /// 아래 조작 영역에 가려지지 않도록 비워 둘 높이.
+  final double bottomInset;
+
+  @override
+  State<RunningSplitPage> createState() => _RunningSplitPageState();
+}
+
+class _RunningSplitPageState extends State<RunningSplitPage> {
+  int _splitPointCount = -1;
+  List<Duration> _splits = const [];
+
+  /// 측정 지점 수가 바뀔 때만 구간을 다시 계산한다.
+  List<Duration> _splitsOf(RunningMeasurement measurement) {
+    if (_splitPointCount != measurement.pointCount) {
+      _splitPointCount = measurement.pointCount;
+      _splits = _buildSplits(measurement);
+    }
+    return _splits;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final splits = _splitsOf(widget.measurement);
+    final fastest = splits.isEmpty
+        ? null
+        : splits.reduce((a, b) => a <= b ? a : b);
+    final completedKm = splits.length;
+    final currentKm = (widget.distanceKm - completedKm).clamp(0.0, 1.0);
+    const divider = Divider(
+      height: .5,
+      thickness: .5,
+      color: RunningColors.separator,
+    );
+    return ListView(
+      padding: EdgeInsets.fromLTRB(20, AppSpacing.md, 20, widget.bottomInset),
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: _SummaryCard(label: '평균 페이스', value: widget.pace),
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            Expanded(
+              child: _SummaryCard(
+                label: '가장 빠른 구간',
+                value: fastest == null ? '--' : _formatPace(fastest),
+                accent: fastest != null,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          child: ColoredBox(
+            color: RunningColors.card,
+            child: Column(
+              children: [
+                for (final (index, split) in splits.indexed) ...[
+                  if (index > 0) divider,
+                  _SplitRow(
+                    km: index + 1,
+                    // 가장 빠른 구간을 가득 찬 막대로 두고 나머지는 상대 길이로 그린다.
+                    fraction: fastest!.inMicroseconds / split.inMicroseconds,
+                    pace: _formatPace(split),
+                    fastest: split == fastest,
+                  ),
+                ],
+                if (splits.isNotEmpty) divider,
+                _CurrentSplitRow(km: completedKm + 1, distanceKm: currentKm),
+              ],
+            ),
+          ),
+        ),
+        if (splits.isEmpty) ...[
+          const SizedBox(height: AppSpacing.sm),
+          const Text(
+            '1km를 달리면 첫 구간 기록이 생겨요',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: RunningColors.sub, fontSize: 13),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -1180,6 +1212,413 @@ class RouteBottomSheet extends StatelessWidget {
         ),
         child: child,
       ),
+    );
+  }
+}
+
+/// 루트 러닝 중 화면. 자유·목표 러닝(RunningDashboard)과 따로 둔다.
+///
+/// 1페이지는 지도를 전체에 깔고 위에 루트 진행률, 오른쪽에 동그란 버튼 줄을 둔다.
+/// 옆으로 넘기면 2페이지에 자유 러닝과 같은 구간 페이스 페이지가 나온다.
+/// 아래 흰 시트(시간·거리·페이스, 일시정지·종료)는 두 페이지에 같이 보인다.
+/// 버튼의 동작과 활성 조건은 RunningDashboard와 같다 (RunningControls).
+// TODO(route-run): 시안의 '지도 어둡게'·'음성 안내' 버튼은 기능이 없어 넣지 않았다.
+class RouteRunningDashboard extends StatefulWidget {
+  const RouteRunningDashboard({
+    super.key,
+    required this.status,
+    required this.statusColor,
+    required this.planLabel,
+    required this.gpsStatus,
+    required this.distanceKm,
+    required this.elapsed,
+    required this.pace,
+    required this.measurement,
+    required this.map,
+    required this.controls,
+    required this.progress,
+    required this.guidance,
+    this.mapButtons = const [],
+    this.notices = const [],
+  });
+
+  final String status;
+  final Color statusColor;
+  final Widget planLabel;
+  final Widget gpsStatus;
+  final double distanceKm;
+  final String elapsed;
+  final String pace;
+  final RunningMeasurement measurement;
+
+  /// 지도만 (버튼 없이). 버튼은 [mapButtons]로 오른쪽 줄에 놓는다.
+  final Widget map;
+  final RunningControls controls;
+
+  /// 코스 통과 비율 (0~1).
+  final double progress;
+  final Widget guidance;
+
+  /// 오른쪽 버튼 줄에 화면 잠금 아래로 놓을 버튼 (시설 표시, 내 위치).
+  final List<Widget> mapButtons;
+  final List<Widget> notices;
+
+  @override
+  State<RouteRunningDashboard> createState() => _RouteRunningDashboardState();
+}
+
+class _RouteRunningDashboardState extends State<RouteRunningDashboard> {
+  static const _pageCount = 2;
+
+  final _pages = PageController();
+  int _page = 0;
+  bool _locked = false;
+  bool _showFinishHint = false;
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  void _goTo(int page) {
+    if (page < 0 || page >= _pageCount || page == _page) return;
+    setState(() => _page = page);
+    _pages.animateToPage(
+      page,
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOut,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final media = MediaQuery.of(context);
+    return Scaffold(
+      backgroundColor: t.card,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: PageView(
+              controller: _pages,
+              onPageChanged: (page) => setState(() => _page = page),
+              children: [
+                _KeepAlive(child: _mapPage(media)),
+                _KeepAlive(
+                  child: ColoredBox(
+                    color: RunningColors.bg,
+                    child: Padding(
+                      padding: EdgeInsets.only(top: media.padding.top),
+                      child: DefaultTextStyle.merge(
+                        style: const TextStyle(color: RunningColors.label),
+                        child: RunningSplitPage(
+                          measurement: widget.measurement,
+                          distanceKm: widget.distanceKm,
+                          pace: widget.pace,
+                          bottomInset: RouteBottomSheet.overlap + AppSpacing.md,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          // 지도는 손가락 이동을 지도가 받으므로, 시트를 옆으로 밀어도 페이지가 넘어간다.
+          // 시트는 위로 겹쳐 올라가 있어 감지기는 시트 안쪽에 둔다.
+          RouteBottomSheet(
+            child: GestureDetector(
+              key: const Key('route-run-sheet'),
+              behavior: HitTestBehavior.opaque,
+              onHorizontalDragEnd: (details) {
+                final velocity = details.primaryVelocity ?? 0;
+                if (velocity < -150) _goTo(_page + 1);
+                if (velocity > 150) _goTo(_page - 1);
+              },
+              child: _sheet(media),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _mapPage(MediaQueryData media) {
+    final t = context.tokens;
+    final percent = (widget.progress.clamp(0, 1) * 100).round();
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ColoredBox(color: t.mapBg, child: widget.map),
+        Positioned(
+          left: AppSpacing.md,
+          right: AppSpacing.md,
+          top: media.padding.top + AppSpacing.xs,
+          child: Material(
+            color: t.card,
+            elevation: 3,
+            shadowColor: const Color(0x40000000),
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.sm,
+                AppSpacing.md,
+                AppSpacing.sm,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '루트 진행',
+                          style: TextStyle(color: t.secondary, fontSize: 13),
+                        ),
+                      ),
+                      Text(
+                        '$percent%',
+                        key: const Key('course-progress-percent'),
+                        style: TextStyle(
+                          color: t.tint,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                    child: LinearProgressIndicator(
+                      key: const Key('course-progress'),
+                      value: widget.progress.clamp(0, 1),
+                      minHeight: 6,
+                      backgroundColor: t.fill,
+                      color: t.accent,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  DefaultTextStyle.merge(
+                    style: TextStyle(color: t.secondary, fontSize: 12),
+                    child: widget.guidance,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          right: AppSpacing.md,
+          bottom: RouteBottomSheet.overlap + AppSpacing.md,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              RouteMapButton(
+                tooltip: _locked ? '화면 잠금 해제' : '화면 잠금',
+                icon: RunlineIcons.lock,
+                selected: _locked,
+                onPressed: () => setState(() {
+                  _locked = !_locked;
+                  _showFinishHint = false;
+                }),
+              ),
+              for (final button in widget.mapButtons) ...[
+                const SizedBox(height: AppSpacing.sm),
+                button,
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _sheet(MediaQueryData media) {
+    final t = context.tokens;
+    final controls = widget.controls;
+    final locked = _locked;
+    final hint = locked
+        ? '화면이 잠겨 있어요 · 자물쇠를 눌러 풀어요'
+        : _showFinishHint
+        ? controls.finishHint
+        : null;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.sm,
+        AppSpacing.lg,
+        AppSpacing.sm + media.padding.bottom,
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: AppLayout.maxContentWidth,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Semantics(
+                label: '페이지 ${_page + 1} / $_pageCount',
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    for (var i = 0; i < _pageCount; i++)
+                      GestureDetector(
+                        key: ValueKey('route-run-page-$i'),
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => _goTo(i),
+                        child: Padding(
+                          padding: const EdgeInsets.all(6),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            width: _page == i ? 20 : 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              color: _page == i ? t.accent : t.tertiary,
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.pill,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              Row(
+                children: [
+                  Text(
+                    widget.status,
+                    style: TextStyle(
+                      color: widget.statusColor,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  Expanded(
+                    child: DefaultTextStyle.merge(
+                      style: TextStyle(color: t.secondary, fontSize: 13),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      child: widget.planLabel,
+                    ),
+                  ),
+                ],
+              ),
+              DefaultTextStyle.merge(
+                style: TextStyle(color: t.secondary, fontSize: 12),
+                child: widget.gpsStatus,
+              ),
+              for (final notice in widget.notices) ...[
+                const SizedBox(height: AppSpacing.xs),
+                notice,
+              ],
+              const SizedBox(height: AppSpacing.sm),
+              Row(
+                children: [
+                  Expanded(
+                    child: _SheetStat(value: widget.elapsed, label: '시간'),
+                  ),
+                  Expanded(
+                    child: _SheetStat(
+                      value: widget.distanceKm.toStringAsFixed(2),
+                      label: '거리(km)',
+                      valueKey: const Key('running-distance'),
+                    ),
+                  ),
+                  Expanded(
+                    child: _SheetStat(value: widget.pace, label: '페이스'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Row(
+                children: [
+                  const Spacer(),
+                  _ToggleButton(
+                    tooltip: controls.toggleLabel,
+                    running: controls.running,
+                    onPressed: locked ? null : controls.onToggle,
+                    onLongPress: locked ? null : controls.onToggleLongPress,
+                  ),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.center,
+                      child: _RoundButton(
+                        tooltip: '종료',
+                        onPressed: locked
+                            ? null
+                            : controls.onFinish ??
+                                  (controls.onFinishLongPress == null
+                                      ? null
+                                      : () => setState(
+                                          () => _showFinishHint = true,
+                                        )),
+                        onLongPress: locked ? null : controls.onFinishLongPress,
+                        child: const RunlineIcon(
+                          RunlineIcons.stop,
+                          size: 20,
+                          color: Colors.white,
+                          fill: true,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (hint != null) ...[
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  hint,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: t.secondary, fontSize: 13),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SheetStat extends StatelessWidget {
+  const _SheetStat({required this.value, required this.label, this.valueKey});
+
+  final String value;
+  final String label;
+  final Key? valueKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Column(
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            value,
+            key: valueKey,
+            maxLines: 1,
+            style: TextStyle(
+              color: t.label,
+              fontSize: 34,
+              fontWeight: FontWeight.w700,
+              height: 1.15,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
+        Text(label, style: TextStyle(color: t.secondary, fontSize: 13)),
+      ],
     );
   }
 }
