@@ -35,6 +35,12 @@ abstract final class RunlineIcons {
   static const trash = 'M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13';
   static const gear =
       'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z';
+  static const circle = 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16Z';
+  static const hexagon = 'M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3Z';
+  static const diamond = 'M12 3l7 9-7 9-7-9 7-9Z';
+  static const lightning = 'M12 2h6l-4 7h5L9 22l3-9H7l5-11Z';
+  static const fish = 'M2 12c3-5 9-6 13-2l6-4v12l-6-4c-4 4-10 3-13-2Z';
+  static const house = 'M12 3 21 11h-3v10H6V11H3l9-8Z';
   static const megaphone = 'M4 10v4h3l6 4V6L7 10H4Z M17 9a4 4 0 0 1 0 6';
   static const runner =
       'M13 4a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z M7 22l3-6 3 2v5 M10 16l1-6 4 3h4 M11 10 8 9l-3 3';

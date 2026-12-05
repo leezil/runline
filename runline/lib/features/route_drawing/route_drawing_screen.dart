@@ -84,20 +84,27 @@ class _RouteDrawingScreenState extends State<RouteDrawingScreen> {
             ),
           ),
           const SizedBox(height: AppSpacing.xs),
-          Row(
-            children: [
-              for (final preset in DrawingPreset.values) ...[
-                if (preset != DrawingPreset.values.first)
-                  const SizedBox(width: AppSpacing.xs),
-                Expanded(
+          // 추천 모양이 많아 가로로 넘겨 보는 한 줄로 둔다.
+          SizedBox(
+            height: 64,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              // 버튼이 몇 개 안 되므로 화면 밖 버튼도 미리 만들어 둔다.
+              scrollCacheExtent: const ScrollCacheExtent.pixels(2000),
+              itemCount: DrawingPreset.values.length,
+              separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.xs),
+              itemBuilder: (context, index) {
+                final preset = DrawingPreset.values[index];
+                return SizedBox(
+                  width: 108,
                   child: _ShapeAction(
                     preset: preset,
                     selected: _drawing.selectedPreset == preset,
                     onPressed: () => _drawing.selectPreset(preset),
                   ),
-                ),
-              ],
-            ],
+                );
+              },
+            ),
           ),
         ],
       ),
@@ -189,6 +196,12 @@ class _ShapeAction extends StatelessWidget {
       DrawingPreset.star => (RunlineIcons.star, '별'),
       DrawingPreset.heart => (RunlineIcons.heart, '하트'),
       DrawingPreset.crescent => (RunlineIcons.moon, '달'),
+      DrawingPreset.circle => (RunlineIcons.circle, '원'),
+      DrawingPreset.hexagon => (RunlineIcons.hexagon, '육각형'),
+      DrawingPreset.diamond => (RunlineIcons.diamond, '다이아'),
+      DrawingPreset.lightning => (RunlineIcons.lightning, '번개'),
+      DrawingPreset.fish => (RunlineIcons.fish, '물고기'),
+      DrawingPreset.house => (RunlineIcons.house, '집'),
     };
     return Semantics(
       selected: selected,

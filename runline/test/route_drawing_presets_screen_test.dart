@@ -10,8 +10,11 @@ import 'package:runline/features/route_drawing/route_drawing_screen.dart';
 import 'package:runline/features/route_drawing/route_generation_screen.dart';
 import 'package:runline/shared/widgets/app_wheel_picker.dart';
 
+// 추천 모양은 가로 목록이라 화면 밖 버튼도 함께 찾는다.
 Color? presetBackground(WidgetTester tester, String name) => tester
-    .widget<TextButton>(find.byKey(ValueKey('preset-$name')))
+    .widget<TextButton>(
+      find.byKey(ValueKey('preset-$name'), skipOffstage: false),
+    )
     .style!
     .backgroundColor!
     .resolve({});
