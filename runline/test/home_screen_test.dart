@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:runline/app/runline_tokens.dart';
+import 'package:runline/app/app_preferences.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:runline/features/home/running_goal_dialog.dart';
 import 'package:runline/features/home/weekly_goal.dart';
@@ -49,10 +51,15 @@ void main() {
     expect(find.byType(RunningHistoryListScreen), findsOneWidget);
   });
 
-  Future<void> saveRunThisWeek() async {
+  Future<void> saveRunThisWeek({
+    double meters = 3000,
+    String id = 'this-week',
+  }) async {
     final repository = await RunningHistory.open();
     final record = historyFixture(status: RunningStatus.finished).toJson();
+    record['id'] = id;
     record['startedAt'] = DateTime.now().toUtc().toIso8601String();
+    record['distanceMeters'] = meters;
     await repository.save(RunningRecord.fromJson(record));
   }
 
@@ -78,7 +85,7 @@ void main() {
     expect(find.text('일주일에 달릴 거리'), findsOneWidget);
     expect(find.text('한 번에 '), findsNothing);
     expect(find.textContaining('약 5.0km', findRichText: true), findsOneWidget);
-    expect(find.textContaining('이번 주 기록 0.0km 기준 0% 달성'), findsOneWidget);
+    expect(find.textContaining('이번 주 기록 3.0km 기준 15% 달성'), findsOneWidget);
 
     // 취소하면 바뀌지 않는다.
     await tester.tap(find.byKey(const Key('weekly-goal-preset-30')));
@@ -151,7 +158,14 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('0 / 4회', findRichText: true), findsOneWidget);
-    expect(find.text('0%'), findsOneWidget);
+    // 진행률(%)은 거리 기준이라 거리 옆에 붙는다.
+    expect(
+      find.textContaining(
+        '0.0 / ${WeeklyGoal.minKm} km · 0%',
+        findRichText: true,
+      ),
+      findsOneWidget,
+    );
     final bar = tester.widget<LinearProgressIndicator>(
       find.byType(LinearProgressIndicator),
     );
@@ -179,6 +193,57 @@ void main() {
       tester.getRect(snack.first).bottom,
       lessThanOrEqualTo(tabBar.top - 16),
     );
+  });
+
+  testWidgets('short runs are skipped and progress stops at the goal', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({
+      WeeklyGoalStore.kmKey: 3,
+      WeeklyGoalStore.daysKey: 2,
+    });
+    // 0.1km 미만 기록 5개는 계산에서 빠지고, 1.5km 3개만 센다.
+    for (var i = 0; i < 5; i++) {
+      await saveRunThisWeek(meters: 99, id: 'short-$i');
+    }
+    for (var i = 0; i < 3; i++) {
+      await saveRunThisWeek(meters: 1500, id: 'long-$i');
+    }
+    await tester.pumpWidget(const RunlineApp());
+    await tester.pumpAndSettle();
+
+    // 4.5km · 3회지만 목표 3km · 2회에서 멈추고 달성 체크를 보여준다.
+    expect(
+      find.textContaining('3.0 / 3 km · 100%', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.textContaining('2 / 2회', findRichText: true), findsOneWidget);
+    expect(find.byKey(const Key('weekly-goal-distance-done')), findsOneWidget);
+    expect(find.byKey(const Key('weekly-goal-runs-done')), findsOneWidget);
+    // 기록 자체는 지우지 않는다.
+    final repository = await RunningHistory.open();
+    expect(await repository.list(finished: true), hasLength(8));
+  });
+
+  testWidgets('weekly card shows no check before the goal', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      WeeklyGoalStore.kmKey: 20,
+      WeeklyGoalStore.daysKey: 4,
+    });
+    await saveRunThisWeek(meters: 50);
+    await tester.pumpWidget(const RunlineApp());
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('0.0 / 20 km · 0%', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.textContaining('0 / 4회', findRichText: true), findsOneWidget);
+    expect(find.byKey(const Key('weekly-goal-distance-done')), findsNothing);
+    expect(find.byKey(const Key('weekly-goal-runs-done')), findsNothing);
   });
 
   testWidgets('saved goal shows progress after a restart with no runs', (
@@ -234,6 +299,34 @@ void main() {
     expect(start.route.coordinates, course().coordinates);
     expect((start.goal as DistanceGoal).distanceKm, course().distanceKm);
     expect(find.text('준비 중이에요'), findsNothing);
+  });
+
+  testWidgets('dark home uses a gray run-again button and visible bar track', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await AppPreferences.setTheme(AppThemeChoice.dark);
+    SharedPreferences.setMockInitialValues({
+      WeeklyGoalStore.kmKey: 20,
+      WeeklyGoalStore.daysKey: 4,
+    });
+    await saveRouteRun(course());
+    await tester.pumpWidget(const RunlineApp());
+    await tester.pumpAndSettle();
+
+    final dark = RunlineTokens.dark;
+    final button = tester.widget<FilledButton>(
+      find.byKey(const Key('home-run-again')),
+    );
+    expect(button.style!.backgroundColor!.resolve({}), dark.dots);
+    expect(button.style!.foregroundColor!.resolve({}), dark.label);
+    final bar = tester.widget<LinearProgressIndicator>(
+      find.byType(LinearProgressIndicator),
+    );
+    expect(bar.backgroundColor, dark.dots);
   });
 
   testWidgets('run again explains when the saved course cannot run', (

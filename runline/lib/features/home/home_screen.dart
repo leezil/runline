@@ -40,6 +40,9 @@ class _HomeScreenState extends State<HomeScreen> {
   /// 하단 버튼이 탭바 위 16pt(시안 pb 99 - 탭바 83)에 붙는다. 더 긴 창에서만 상한이 걸린다.
   static const _maxStartAreaHeight = 420.0;
 
+  /// 주간 목표 계산에 넣는 최소 거리 (0.1km).
+  static const _minWeeklyRunMeters = 100.0;
+
   /// 이번 주(월~일) 완료 기록의 거리 합(km)과 러닝 횟수.
   late Future<({double km, int runs})> _weekly;
   late Future<bool> _hasAnyRecord;
@@ -100,6 +103,8 @@ class _HomeScreenState extends State<HomeScreen> {
       var runs = 0;
       for (final record in records) {
         final start = record.startedAt.toLocal();
+        // 0.1km 미만 기록은 기록으로 남기되 주간 목표 거리·횟수에는 넣지 않는다.
+        if (record.distanceMeters < _minWeeklyRunMeters) continue;
         if (!start.isBefore(monday) && start.isBefore(nextMonday)) {
           meters += record.distanceMeters;
           runs++;
@@ -458,13 +463,41 @@ class _WeeklyGoalProgress extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final ratio = (distanceKm / goalKm).clamp(0.0, 1.0);
-    final percent = (distanceKm / goalKm * 100).round();
+    final percent = (ratio * 100).round();
+    // 목표를 넘으면 목표 값에서 멈추고 달성 체크를 보여준다.
+    final distanceDone = distanceKm >= goalKm;
+    final shownKm = distanceDone ? goalKm.toDouble() : distanceKm;
+    final runsDone = days != null && runs >= days!;
+    final shownRuns = runsDone ? days! : runs;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     const tabular = [FontFeature.tabularFigures()];
+    InlineSpan check(Key key) => WidgetSpan(
+      alignment: PlaceholderAlignment.middle,
+      child: Padding(
+        padding: const EdgeInsets.only(left: 6),
+        child: Container(
+          key: key,
+          width: 18,
+          height: 18,
+          decoration: BoxDecoration(color: t.tint, shape: BoxShape.circle),
+          child: Center(
+            child: RunlineIcon(
+              RunlineIcons.check,
+              size: 11,
+              strokeWidth: 3,
+              // 라이트: 진한 핑크 위 흰색, 다크: 밝은 핑크 위 검정
+              color: t.bg,
+              semanticLabel: context.tr('달성'),
+            ),
+          ),
+        ),
+      ),
+    );
     return _GoalSurface(
       onTap: onTap,
       semanticsLabel: context.tr('이번 주 목표 {0} km 중 {1} km, {2}% 달성', {
         '0': goalKm,
-        '1': distanceKm.toStringAsFixed(1),
+        '1': shownKm.toStringAsFixed(1),
         '2': percent,
       }),
       child: Column(
@@ -478,25 +511,16 @@ class _WeeklyGoalProgress extends StatelessWidget {
                   style: TextStyle(color: t.secondary, fontSize: 13),
                 ),
               ),
-              Text(
-                '$percent%',
-                style: TextStyle(
-                  color: t.tint,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  fontFeatures: tabular,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.xs),
               _HistoryLink(onPressed: onOpenHistory),
             ],
           ),
           const SizedBox(height: AppSpacing.xxs),
           Text.rich(
+            key: const Key('weekly-goal-distance'),
             TextSpan(
               children: [
                 TextSpan(
-                  text: distanceKm.toStringAsFixed(1),
+                  text: shownKm.toStringAsFixed(1),
                   style: TextStyle(
                     color: t.label,
                     fontSize: 28,
@@ -507,13 +531,27 @@ class _WeeklyGoalProgress extends StatelessWidget {
                   text: ' / $goalKm km',
                   style: TextStyle(color: t.secondary, fontSize: 15),
                 ),
-                if (days case final days?) ...[
-                  TextSpan(
-                    text: '  ·  ',
-                    style: TextStyle(color: t.tertiary, fontSize: 15),
+                // 진행률은 거리 기준이라 거리 바로 옆에 붙인다.
+                TextSpan(
+                  text: ' · $percent%',
+                  style: TextStyle(
+                    color: t.tint,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
                   ),
+                ),
+                if (distanceDone) check(const Key('weekly-goal-distance-done')),
+              ],
+            ),
+            style: const TextStyle(fontFeatures: tabular),
+          ),
+          if (days case final days?)
+            Text.rich(
+              key: const Key('weekly-goal-runs'),
+              TextSpan(
+                children: [
                   TextSpan(
-                    text: '$runs',
+                    text: '$shownRuns',
                     style: TextStyle(
                       color: t.label,
                       fontSize: 17,
@@ -524,11 +562,11 @@ class _WeeklyGoalProgress extends StatelessWidget {
                     text: context.tr(' / {0}회', {'0': days}),
                     style: TextStyle(color: t.secondary, fontSize: 15),
                   ),
+                  if (runsDone) check(const Key('weekly-goal-runs-done')),
                 ],
-              ],
+              ),
+              style: const TextStyle(fontFeatures: tabular),
             ),
-            style: const TextStyle(fontFeatures: tabular),
-          ),
           const SizedBox(height: AppSpacing.sm),
           ClipRRect(
             borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -536,7 +574,8 @@ class _WeeklyGoalProgress extends StatelessWidget {
               value: ratio,
               minHeight: 6,
               color: t.tint,
-              backgroundColor: t.skeleton,
+              // 다크에서는 카드(#1C1C1E)와 skeleton(#2C2C2E)이 거의 같아 한 단계 밝게.
+              backgroundColor: dark ? t.dots : t.skeleton,
             ),
           ),
         ],
@@ -736,6 +775,7 @@ class _RecentRouteCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final route = record.route!;
     final date = record.startedAt.toLocal();
     final radius = BorderRadius.circular(AppRadius.md);
@@ -810,9 +850,10 @@ class _RecentRouteCard extends StatelessWidget {
             child: FilledButton(
               key: const Key('home-run-again'),
               onPressed: onRunAgain,
+              // 라이트는 진한 바탕, 다크는 흰 바탕 대신 어두운 회색 바탕 + 흰 글씨.
               style: FilledButton.styleFrom(
-                backgroundColor: t.strong,
-                foregroundColor: t.onStrong,
+                backgroundColor: dark ? t.dots : t.strong,
+                foregroundColor: dark ? t.label : t.onStrong,
                 minimumSize: const Size(0, 44),
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 shape: const StadiumBorder(),
