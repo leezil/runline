@@ -388,6 +388,24 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final width in [393.0, 1000.0]) {
+    testWidgets('club title lines up with the cards at $width', (tester) async {
+      tester.view.physicalSize = Size(width, 852);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final server = ClubServer();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: ClubScreen(api: server.api())),
+        ),
+      );
+      await tester.pumpAndSettle();
+      // 제목 왼쪽 끝 = 본문 목록 안쪽 여백(16)이 시작하는 곳
+      final list = tester.getRect(find.byType(ClubPagedList));
+      expect(tester.getRect(find.text('클럽').first).left, list.left + 16);
+    });
+  }
+
   testWidgets('chat badge failure does not block the club feed', (
     tester,
   ) async {

@@ -561,69 +561,79 @@ class _ClubHomeState extends State<_ClubHome> {
       color: t.bg,
       child: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 8, 0),
-            child: SizedBox(
-              height: 52,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Expanded(
-                    child: Text(
-                      context.tr('클럽'),
-                      style: TextStyle(
-                        color: t.label,
-                        fontSize: 34,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -.4,
-                        height: 41 / 34,
+          // 제목도 본문과 같은 최대 폭 안에 둬서 넓은 창에서 카드와 왼쪽 줄을 맞춘다
+          // (피드·내 루트·활동과 같은 방식).
+          Center(
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AppLayout.maxContentWidth,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 8, 0),
+                child: SizedBox(
+                  height: 52,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          context.tr('클럽'),
+                          style: TextStyle(
+                            color: t.label,
+                            fontSize: 34,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -.4,
+                            height: 41 / 34,
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                  _headerButton(
-                    context.tr('내 프로필 편집'),
-                    RunlineIcons.person,
-                    _busy
-                        ? null
-                        : () => _view(ClubProfileEditorScreen(api: _api)),
-                  ),
-                  if (!_loading && _error == null && club == null) ...[
-                    _headerButton(
-                      context.tr('클럽 검색'),
-                      RunlineIcons.search,
-                      _busy ? null : _search,
-                    ),
-                    _headerButton(
-                      context.tr('클럽 만들기'),
-                      RunlineIcons.plus,
-                      _busy
-                          ? null
-                          : () => _view(
-                              ClubImageComposeScreen(
-                                kind: ClubImageComposeKind.clubCreate,
-                                api: _api,
-                              ),
-                            ),
-                    ),
-                  ],
-                  if (!_loading && _error == null && club != null)
-                    IconButton(
-                      tooltip: context.tr('클럽 설정'),
-                      onPressed: _busy
-                          ? null
-                          : () => _view(
-                              ClubSettingsScreen(
-                                clubId: club['id'] as String,
-                                api: _api,
-                              ),
-                            ),
-                      icon: RunlineIcon(
-                        RunlineIcons.gear,
-                        size: 24,
-                        color: t.tint,
+                      _headerButton(
+                        context.tr('내 프로필 편집'),
+                        RunlineIcons.person,
+                        _busy
+                            ? null
+                            : () => _view(ClubProfileEditorScreen(api: _api)),
                       ),
-                    ),
-                ],
+                      if (!_loading && _error == null && club == null) ...[
+                        _headerButton(
+                          context.tr('클럽 검색'),
+                          RunlineIcons.search,
+                          _busy ? null : _search,
+                        ),
+                        _headerButton(
+                          context.tr('클럽 만들기'),
+                          RunlineIcons.plus,
+                          _busy
+                              ? null
+                              : () => _view(
+                                  ClubImageComposeScreen(
+                                    kind: ClubImageComposeKind.clubCreate,
+                                    api: _api,
+                                  ),
+                                ),
+                        ),
+                      ],
+                      if (!_loading && _error == null && club != null)
+                        IconButton(
+                          tooltip: context.tr('클럽 설정'),
+                          onPressed: _busy
+                              ? null
+                              : () => _view(
+                                  ClubSettingsScreen(
+                                    clubId: club['id'] as String,
+                                    api: _api,
+                                  ),
+                                ),
+                          icon: RunlineIcon(
+                            RunlineIcons.gear,
+                            size: 24,
+                            color: t.tint,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
