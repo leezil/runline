@@ -39,7 +39,9 @@ class _HomeScreenState extends State<HomeScreen> {
   /// 393×852에서는 최근 루트 카드가 없고 목표 카드가 작아도 남는 공간이 이보다 작아
   /// 하단 버튼이 탭바 위 16pt(시안 pb 99 - 탭바 83)에 붙는다. 더 긴 창에서만 상한이 걸린다.
   static const _maxStartAreaHeight = 420.0;
-  late Future<double> _weeklyDistance;
+
+  /// 이번 주(월~일) 완료 기록의 거리 합(km)과 러닝 횟수.
+  late Future<({double km, int runs})> _weekly;
   late Future<bool> _hasAnyRecord;
   late Future<RunningRecord?> _recentRouteRecord;
 
@@ -93,15 +95,17 @@ class _HomeScreenState extends State<HomeScreen> {
     final finished = RunningHistory.open().then(
       (repository) => repository.list(finished: true),
     );
-    _weeklyDistance = finished.then((records) {
+    _weekly = finished.then((records) {
       var meters = 0.0;
+      var runs = 0;
       for (final record in records) {
         final start = record.startedAt.toLocal();
         if (!start.isBefore(monday) && start.isBefore(nextMonday)) {
           meters += record.distanceMeters;
+          runs++;
         }
       }
-      return meters / 1000;
+      return (km: meters / 1000, runs: runs);
     });
     _hasAnyRecord = finished.then((records) => records.isNotEmpty);
     // 최근 루트 카드: 루트를 따라 달린 가장 최근 완료 기록 (기존 저장 기록에서 읽기만 함)
@@ -194,31 +198,33 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                       const SizedBox(height: 20),
-                      FutureBuilder<double>(
-                        future: _weeklyDistance,
+                      FutureBuilder<({double km, int runs})>(
+                        future: _weekly,
                         builder: (context, snapshot) => switch (snapshot) {
                           AsyncSnapshot(hasError: true) => _WeeklyGoalMessage(
                             message: context.tr('러닝 기록을 불러오지 못했습니다.'),
                           ),
-                          AsyncSnapshot(:final double data) when data > 0 =>
+                          // 저장한 목표가 있으면 이번 주 기록이 0이어도 진행 카드를 보여준다.
+                          AsyncSnapshot(:final data?)
+                              when data.km > 0 || _goal.days != null =>
                             _WeeklyGoalProgress(
-                              distanceKm: data,
+                              distanceKm: data.km,
+                              runs: data.runs,
                               goalKm: _goal.km,
                               days: _goal.days,
-                              onTap: () => _openGoalSheet(context, data),
+                              onTap: () => _openGoalSheet(context, data.km),
                               onOpenHistory: () => _openHistory(context),
                             ),
-                          AsyncSnapshot(:final double data) =>
-                            FutureBuilder<bool>(
-                              future: _hasAnyRecord,
-                              builder: (context, history) => _WeeklyGoalEmpty(
-                                onTap: () => _openGoalSheet(context, data),
-                                // 지난 기록이 하나도 없으면 링크를 숨김
-                                onOpenHistory: history.data == true
-                                    ? () => _openHistory(context)
-                                    : null,
-                              ),
+                          AsyncSnapshot(:final data?) => FutureBuilder<bool>(
+                            future: _hasAnyRecord,
+                            builder: (context, history) => _WeeklyGoalEmpty(
+                              onTap: () => _openGoalSheet(context, data.km),
+                              // 지난 기록이 하나도 없으면 링크를 숨김
+                              onOpenHistory: history.data == true
+                                  ? () => _openHistory(context)
+                                  : null,
                             ),
+                          ),
                           _ => const _WeeklyGoalSkeleton(),
                         },
                       ),
@@ -411,6 +417,7 @@ class _HomeHeader extends StatelessWidget {
 class _WeeklyGoalProgress extends StatelessWidget {
   const _WeeklyGoalProgress({
     required this.distanceKm,
+    required this.runs,
     required this.goalKm,
     required this.onTap,
     required this.onOpenHistory,
@@ -418,9 +425,12 @@ class _WeeklyGoalProgress extends StatelessWidget {
   });
 
   final double distanceKm;
+
+  /// 이번 주 완료한 러닝 횟수.
+  final int runs;
   final int goalKm;
 
-  /// 저장한 주간 횟수. 없으면 "주 N회"를 숨긴다.
+  /// 저장한 주간 횟수. 없으면 "N / M회"를 숨긴다.
   final int? days;
   final VoidCallback onTap;
   final VoidCallback onOpenHistory;
@@ -445,9 +455,7 @@ class _WeeklyGoalProgress extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  days == null
-                      ? context.tr('이번 주 목표')
-                      : context.tr('이번 주 목표 · 주 {0}회', {'0': days}),
+                  context.tr('이번 주 목표'),
                   style: TextStyle(color: t.secondary, fontSize: 13),
                 ),
               ),
@@ -480,6 +488,24 @@ class _WeeklyGoalProgress extends StatelessWidget {
                   text: ' / $goalKm km',
                   style: TextStyle(color: t.secondary, fontSize: 15),
                 ),
+                if (days case final days?) ...[
+                  TextSpan(
+                    text: '  ·  ',
+                    style: TextStyle(color: t.tertiary, fontSize: 15),
+                  ),
+                  TextSpan(
+                    text: '$runs',
+                    style: TextStyle(
+                      color: t.label,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  TextSpan(
+                    text: context.tr(' / {0}회', {'0': days}),
+                    style: TextStyle(color: t.secondary, fontSize: 15),
+                  ),
+                ],
               ],
             ),
             style: const TextStyle(fontFeatures: tabular),

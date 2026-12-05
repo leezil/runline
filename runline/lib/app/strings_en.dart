@@ -95,7 +95,7 @@ const stringsEn = <String, String>{
   '다시 달리기': "Run again",
   '자유 러닝': "Free run",
   '이번 주 목표': "This week's goal",
-  '이번 주 목표 · 주 {0}회': "This week's goal · {0} runs a week",
+  ' / {0}회': " / {0} runs",
   '이번 주 목표 {0} km 중 {1} km, {2}% 달성':
       "{1} km of this week's {0} km goal, {2}% done",
   '이번 주 목표를 정해볼까요?': "Set a goal for this week?",

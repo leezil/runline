@@ -100,7 +100,8 @@ void main() {
     await tester.tap(find.byKey(const Key('weekly-goal-save')));
     await tester.pumpAndSettle();
     expect(goalText(31), findsOneWidget);
-    expect(find.text('이번 주 목표 · 주 5회'), findsOneWidget);
+    // 이번 주 실제 기록(1회)으로 횟수 진행을 보여준다.
+    expect(find.textContaining('1 / 5회', findRichText: true), findsOneWidget);
     expect(find.text('주 5회 · 31km로 저장했어요'), findsOneWidget);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getInt(WeeklyGoalStore.kmKey), 31);
@@ -111,7 +112,7 @@ void main() {
     await tester.pumpWidget(const RunlineApp());
     await tester.pumpAndSettle();
     expect(goalText(31), findsOneWidget);
-    expect(find.text('이번 주 목표 · 주 5회'), findsOneWidget);
+    expect(find.textContaining('1 / 5회', findRichText: true), findsOneWidget);
   });
 
   testWidgets('empty weekly card opens the goal sheet too', (tester) async {
@@ -140,6 +141,32 @@ void main() {
       (await SharedPreferences.getInstance()).getInt(WeeklyGoalStore.kmKey),
       WeeklyGoal.minKm,
     );
+    // 이번 주 기록이 0이어도 목표를 저장하면 진행 카드로 바뀐다.
+    expect(find.text('이번 주 목표를 정해볼까요?'), findsNothing);
+    expect(
+      find.textContaining('0.0 / ${WeeklyGoal.minKm} km', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.textContaining('0 / 4회', findRichText: true), findsOneWidget);
+    expect(find.text('0%'), findsOneWidget);
+    final bar = tester.widget<LinearProgressIndicator>(
+      find.byType(LinearProgressIndicator),
+    );
+    expect(bar.value, 0);
+  });
+
+  testWidgets('saved goal shows progress after a restart with no runs', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      WeeklyGoalStore.kmKey: 20,
+      WeeklyGoalStore.daysKey: 4,
+    });
+    await tester.pumpWidget(const RunlineApp());
+    await tester.pumpAndSettle();
+    expect(find.text('이번 주 목표를 정해볼까요?'), findsNothing);
+    expect(goalText(20), findsOneWidget);
+    expect(find.textContaining('0 / 4회', findRichText: true), findsOneWidget);
   });
 
   test(
