@@ -129,8 +129,8 @@ class _DetailState extends State<RunningRecordDetailScreen> {
             ),
             Text(
               route == null
-                  ? '핑크: 실제 이동 경로'
-                  : '반투명 핑크: 남은 코스 · 진한 핑크: 통과 증거가 있는 구간 · 핑크: 실제 이동 경로',
+                  ? '진한 핑크: 달린 길'
+                  : '진한 핑크: 달린 길 / 연한 핑크: 루트',
             ),
             if (record.points.isEmpty) const Text('저장된 GPS 좌표가 없습니다.'),
           ],

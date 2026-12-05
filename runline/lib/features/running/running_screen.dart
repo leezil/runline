@@ -488,8 +488,8 @@ class _RunningScreenState extends State<RunningScreen>
           ),
           Text(
             nav != null
-                ? '반투명 핑크: 남은 코스 · 진한 핑크: 통과 · 핑크: 실제 이동 · 주황 화살표: 진행 방향'
-                : '핑크: 실제 이동 · 청록 마커: 현재 위치',
+                ? '진한 핑크: 달린 길 / 연한 핑크: 루트 · 주황 화살표: 진행 방향'
+                : '진한 핑크: 달린 길 · 청록 마커: 현재 위치',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodySmall,
           ),
