@@ -167,6 +167,65 @@ class _RunningScreenState extends State<RunningScreen>
     if (mounted) setState(() => _saving = false);
   }
 
+  /// 러닝 중 뒤로가기 확인 시트. "나가기"를 고르면 true.
+  Future<bool> _confirmLeave() async {
+    final leave = await showModalBottomSheet<bool>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) {
+        final t = context.tokens;
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  '러닝을 그만할까요?',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: t.label,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                FilledButton(
+                  onPressed: () => Navigator.of(context).pop(false),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: t.accent,
+                    foregroundColor: t.ink,
+                    minimumSize: const Size.fromHeight(50),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  child: const Text('계속 달리기'),
+                ),
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(true),
+                  style: TextButton.styleFrom(
+                    foregroundColor: t.red,
+                    minimumSize: const Size.fromHeight(50),
+                    textStyle: const TextStyle(fontSize: 17),
+                  ),
+                  child: const Text('나가기'),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    return leave ?? false;
+  }
+
   void _returnHome() {
     if (_saving || ModalRoute.of(context)?.isCurrent != true) return;
     Navigator.of(context).pushNamedAndRemoveUntil('/', (_) => false);
@@ -461,12 +520,22 @@ class _RunningScreenState extends State<RunningScreen>
         GpsStatus.finished => 'GPS 측정 종료',
       };
       if (!finished) {
-        return AnnotatedRegion<SystemUiOverlayStyle>(
-          value: SystemUiOverlayStyle.light,
-          child: _dashboard(
-            nav,
-            map,
-            Text(gpsMessage, key: const Key('gps-status'), maxLines: 2),
+        // 시스템 뒤로가기는 확인 시트를 먼저 띄운다. "나가기"는 예전 뒤로가기와 같이
+        // 이 화면을 닫고(닫힐 때 기록기가 일시정지·저장) 홈으로 돌아간다.
+        return PopScope<void>(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, _) async {
+            if (didPop) return;
+            final leave = await _confirmLeave();
+            if (leave && mounted) Navigator.of(this.context).pop();
+          },
+          child: AnnotatedRegion<SystemUiOverlayStyle>(
+            value: SystemUiOverlayStyle.light,
+            child: _dashboard(
+              nav,
+              map,
+              Text(gpsMessage, key: const Key('gps-status'), maxLines: 2),
+            ),
           ),
         );
       }

@@ -55,6 +55,8 @@ void main() {
       expect(find.byKey(const Key('course-progress')), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
+      await tester.tap(find.text('나가기'));
+      await tester.pumpAndSettle();
       expect(find.byType(RouteRecommendationScreen), findsOneWidget);
       expect(tester.takeException(), isNull);
     },

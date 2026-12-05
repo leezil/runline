@@ -207,9 +207,21 @@ void main() {
 
     await tester.tap(find.text('START'));
     await tester.pumpAndSettle();
-    // 러닝 중 화면에는 뒤로 버튼이 없다 (시안). 시스템 뒤로가기로 나간다.
+    // 러닝 중 화면에는 뒤로 버튼이 없다 (시안). 시스템 뒤로가기는 확인 시트를 띄운다.
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
+    expect(find.text('러닝을 그만할까요?'), findsOneWidget);
+    // "계속 달리기"는 시트만 닫고 러닝 화면에 남는다.
+    await tester.tap(find.text('계속 달리기'));
+    await tester.pumpAndSettle();
+    expect(find.text('러닝을 그만할까요?'), findsNothing);
+    expect(find.byType(RunningScreen), findsOneWidget);
+    // "나가기"를 누르면 홈으로 간다.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('나가기'));
+    await tester.pumpAndSettle();
+    expect(find.byType(RunningScreen), findsNothing);
     expect(find.byKey(const Key('home-start-button')), findsOneWidget);
     expect(tester.takeException(), isNull);
     debugDefaultTargetPlatformOverride = null;
@@ -299,6 +311,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('00:00'), findsOneWidget);
     await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('나가기'));
     await tester.pumpAndSettle();
     await advance(const Duration(seconds: 2));
     expect(timer.status, RunningStatus.finished);
