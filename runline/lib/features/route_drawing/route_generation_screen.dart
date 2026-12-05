@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/app_colors.dart';
@@ -936,26 +937,33 @@ class _DistanceRangeCard extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(child: distance ?? const SizedBox.shrink()),
+                Expanded(
+                  child: _ScrollTrap(
+                    child: distance ?? const SizedBox.shrink(),
+                  ),
+                ),
                 VerticalDivider(width: 1, thickness: .5, color: t.separator),
                 Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: AppSpacing.xs),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        for (final option in _SearchRange.values) ...[
-                          if (option != _SearchRange.values.first)
-                            const SizedBox(height: AppSpacing.xs),
-                          _RangeOption(
-                            option: option,
-                            selected: option == range,
-                            onPressed: onRange == null
-                                ? null
-                                : () => onRange!(option),
-                          ),
+                  child: _ScrollTrap(
+                    key: const Key('search-range-area'),
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: AppSpacing.xs),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          for (final option in _SearchRange.values) ...[
+                            if (option != _SearchRange.values.first)
+                              const SizedBox(height: AppSpacing.xs),
+                            _RangeOption(
+                              option: option,
+                              selected: option == range,
+                              onPressed: onRange == null
+                                  ? null
+                                  : () => onRange!(option),
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -972,6 +980,34 @@ class _DistanceRangeCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 휠·검색 범위 위에서 하는 스크롤이 바깥 페이지로 넘어가지 않게 막는다.
+///
+/// - 마우스 휠: 안쪽 휠이 먼저 처리하고, 처리하지 않은 이벤트(휠 끝, 버튼 위)는
+///   여기서 받아 버려 페이지가 움직이지 않는다.
+/// - 터치 드래그: 페이지보다 안쪽에서 세로 드래그를 먼저 받아 페이지가 끌리지 않는다.
+///   휠 자체의 드래그와 버튼 탭은 더 안쪽이라 그대로 동작한다.
+class _ScrollTrap extends StatelessWidget {
+  const _ScrollTrap({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    onPointerSignal: (event) {
+      if (event is PointerScrollEvent) {
+        GestureBinding.instance.pointerSignalResolver.register(event, (_) {});
+      }
+    },
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onVerticalDragStart: (_) {},
+      onVerticalDragUpdate: (_) {},
+      onVerticalDragEnd: (_) {},
+      child: child,
+    ),
+  );
 }
 
 class _RangeOption extends StatelessWidget {

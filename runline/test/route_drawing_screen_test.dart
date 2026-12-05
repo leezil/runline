@@ -22,8 +22,8 @@ IconButton clearButton(WidgetTester tester) => tester.widget<IconButton>(
   ),
 );
 
-AppWheelPicker<double> distanceWheel(WidgetTester tester) => tester
-    .widget<AppWheelPicker<double>>(
+AppWheelPicker<double> distanceWheel(WidgetTester tester) =>
+    tester.widget<AppWheelPicker<double>>(
       find.byKey(const Key('target-distance-wheel')),
     );
 
@@ -177,6 +177,87 @@ void main() {
     await tester.pumpAndSettle();
     expect(scroll.position.pixels, greaterThan(0));
     expect(controller.snapshot()!.strokes, strokes);
+  });
+
+  testWidgets('distance wheel and search range keep scrolls off the page', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const MaterialApp(home: RouteDrawingScreen()));
+
+    final wheel = find.byKey(const Key('target-distance-wheel'));
+    final range = find.byKey(const Key('search-range-area'));
+    await tester.ensureVisible(wheel);
+    await tester.pumpAndSettle();
+    final scroll = tester.state<ScrollableState>(pageScroll());
+    // 페이지가 위아래 어느 쪽으로도 움직일 수 있는 중간 위치에 둔다.
+    scroll.position.jumpTo(scroll.position.maxScrollExtent / 2);
+    await tester.pumpAndSettle();
+    final page = scroll.position.pixels;
+    expect(page, greaterThan(0));
+    expect(page, lessThan(scroll.position.maxScrollExtent));
+
+    Future<void> mouseScroll(Offset at, double dy) async {
+      final mouse = TestPointer(1, ui.PointerDeviceKind.mouse);
+      mouse.hover(at);
+      await tester.sendEventToBinding(mouse.scroll(Offset(0, dy)));
+      await tester.pumpAndSettle();
+    }
+
+    // 휠 위: 터치 드래그는 휠만 돌린다.
+    final start = distanceWheel(tester).value;
+    await tester.dragFrom(tester.getCenter(wheel), const Offset(0, -72));
+    await tester.pumpAndSettle();
+    expect(distanceWheel(tester).value, greaterThan(start));
+    expect(scroll.position.pixels, page);
+
+    // 휠 끝까지 돌린 뒤에 더 끌어도 페이지는 그대로다.
+    for (var i = 0; i < 6; i++) {
+      await tester.dragFrom(tester.getCenter(wheel), const Offset(0, 300));
+      await tester.pumpAndSettle();
+    }
+    expect(distanceWheel(tester).value, distanceWheel(tester).items.first);
+    expect(scroll.position.pixels, page);
+
+    // 휠 위: 마우스 휠도 휠만 돌린다. 끝에서 더 굴려도 페이지는 그대로다.
+    await mouseScroll(tester.getCenter(wheel), 72);
+    expect(
+      distanceWheel(tester).value,
+      isNot(distanceWheel(tester).items.first),
+    );
+    expect(scroll.position.pixels, page);
+    await mouseScroll(tester.getCenter(wheel), -2000);
+    await mouseScroll(tester.getCenter(wheel), -200);
+    expect(scroll.position.pixels, page);
+
+    // 검색 범위 버튼 위: 드래그·마우스 휠 모두 페이지를 움직이지 않고, 탭은 그대로 된다.
+    final wide = find.byKey(const ValueKey('search-range-wide'));
+    await tester.dragFrom(tester.getCenter(wide), const Offset(0, -100));
+    await tester.pumpAndSettle();
+    await tester.dragFrom(tester.getCenter(range), const Offset(0, 100));
+    await tester.pumpAndSettle();
+    await mouseScroll(tester.getCenter(range), 100);
+    await mouseScroll(tester.getCenter(range), -100);
+    expect(scroll.position.pixels, page);
+    await tester.tap(wide);
+    await tester.pump();
+    expect(
+      tester.widget<TextButton>(wide).style!.backgroundColor!.resolve({}),
+      RunlineTokens.light.strong,
+    );
+
+    // 휠 밖(카드 제목)에서는 지금처럼 페이지가 스크롤된다.
+    final outside = tester.getCenter(find.text('달릴 거리').first);
+    await tester.dragFrom(outside, const Offset(0, -40));
+    await tester.pumpAndSettle();
+    expect(scroll.position.pixels, greaterThan(page));
+    final dragged = scroll.position.pixels;
+    await mouseScroll(tester.getCenter(find.text('달릴 거리').first), -40);
+    expect(scroll.position.pixels, lessThan(dragged));
+    expect(tester.takeException(), isNull);
   });
 
   for (final kind in [ui.PointerDeviceKind.mouse, ui.PointerDeviceKind.touch]) {
