@@ -76,11 +76,11 @@ void main() {
     await saveRunThisWeek();
     await tester.pumpWidget(const RunlineApp());
     await tester.pumpAndSettle();
-    // 저장한 값이 없으면 기본 20 km, 횟수는 숨긴다.
-    expect(goalText(20), findsOneWidget);
-    expect(find.text('이번 주 목표'), findsOneWidget);
+    // 저장한 목표가 없으면 이번 주 기록이 있어도 기본 20 km 진행 카드 대신 안내 카드.
+    expect(goalText(20), findsNothing);
+    expect(find.text('이번 주 목표를 정해볼까요?'), findsOneWidget);
 
-    await tester.tap(goalText(20));
+    await tester.tap(find.text('이번 주 목표를 정해볼까요?'));
     await tester.pumpAndSettle();
     expect(find.text('일주일에 달릴 거리'), findsOneWidget);
     expect(find.text('한 번에 '), findsNothing);
@@ -92,13 +92,13 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('취소'));
     await tester.pumpAndSettle();
-    expect(goalText(20), findsOneWidget);
+    expect(find.text('이번 주 목표를 정해볼까요?'), findsOneWidget);
     expect(
       (await SharedPreferences.getInstance()).getInt(WeeklyGoalStore.kmKey),
       isNull,
     );
 
-    await tester.tap(goalText(20));
+    await tester.tap(find.text('이번 주 목표를 정해볼까요?'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('weekly-goal-preset-30')));
     await tester.pump();

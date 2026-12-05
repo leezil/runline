@@ -54,6 +54,17 @@ abstract final class WeeklyGoalStore {
     }
   }
 
+  /// 사용자가 목표를 한 번이라도 저장했는지. 저장 전에는 기본값(20 km)을
+  /// 진행 카드로 보여주지 않고 "목표를 정해볼까요?" 안내를 보여준다.
+  static Future<bool> isSaved() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.containsKey(kmKey);
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<void> save(WeeklyGoal goal) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(kmKey, goal.km);

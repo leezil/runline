@@ -35,6 +35,9 @@ class _HomeScreenState extends State<HomeScreen> {
   /// 이번 주 목표. 폰에 저장한 값을 읽기 전과 저장한 값이 없을 때는 기본 20 km.
   WeeklyGoal _goal = WeeklyGoal.fallback;
 
+  /// 목표를 저장한 적이 있을 때만 진행 카드를 보여준다.
+  bool _goalSaved = false;
+
   /// START 영역(위 여백 32 + START 176 + 아래 여백 24 + 남는 공간)의 최대 높이.
   /// 393×852에서는 최근 루트 카드가 없고 목표 카드가 작아도 남는 공간이 이보다 작아
   /// 하단 버튼이 탭바 위 16pt(시안 pb 99 - 탭바 83)에 붙는다. 더 긴 창에서만 상한이 걸린다.
@@ -53,9 +56,14 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _loadWeeklyDistance();
     RunningHistory.completedRuns.addListener(_refreshWeeklyDistance);
-    WeeklyGoalStore.load().then((goal) {
-      if (mounted) setState(() => _goal = goal);
-    });
+    Future.wait([WeeklyGoalStore.load(), WeeklyGoalStore.isSaved()])
+        .then((loaded) {
+          if (!mounted) return;
+          setState(() {
+            _goal = loaded[0] as WeeklyGoal;
+            _goalSaved = loaded[1] as bool;
+          });
+        });
   }
 
   /// 이번 주 목표 시트 (시안 05_weekly_goal). 저장하면 폰에 남는다.
@@ -77,6 +85,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final failed = context.tr('목표를 폰에 저장하지 못했어요. 다시 시도해주세요.');
     try {
       await WeeklyGoalStore.save(goal);
+      if (mounted) setState(() => _goalSaved = true);
       messenger?.showSnackBar(SnackBar(content: Text(saved)));
     } catch (_) {
       messenger?.showSnackBar(SnackBar(content: Text(failed)));
@@ -229,9 +238,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           AsyncSnapshot(hasError: true) => _WeeklyGoalMessage(
                             message: context.tr('러닝 기록을 불러오지 못했습니다.'),
                           ),
-                          // 저장한 목표가 있으면 이번 주 기록이 0이어도 진행 카드를 보여준다.
-                          AsyncSnapshot(:final data?)
-                              when data.km > 0 || _goal.days != null =>
+                          // 저장한 목표가 있을 때만 진행 카드 (이번 주 기록이 0이어도).
+                          // 저장 전에는 기본값 20 km 대신 목표 안내 카드를 보여준다.
+                          AsyncSnapshot(:final data?) when _goalSaved =>
                             _WeeklyGoalProgress(
                               distanceKm: data.km,
                               runs: data.runs,
