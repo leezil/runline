@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../shared/widgets/runline_icon.dart';
+
+import '../../app/runline_tokens.dart';
+
 import '../../shared/media/club_image_compose_screen.dart';
 import '../../shared/media/runline_api.dart';
 import '../../shared/media/runline_image.dart';
@@ -330,65 +334,201 @@ class _ClubProfileEditorScreenState extends State<ClubProfileEditorScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: !_busy,
-    child: Scaffold(
-      appBar: AppBar(title: const Text('내 프로필 편집')),
-      body: _error != null
-          ? ClubLoadError(error: _error!, retry: _load)
-          : _profile == null
-          ? const Center(child: CircularProgressIndicator())
-          : Form(
-              key: _form,
-              child: ListView(
-                padding: const EdgeInsets.all(20),
-                children: [
-                  Center(
-                    child: FeedAvatar(
-                      name: _profile!['nickname'] as String,
-                      avatarUrl: _profile!['avatar_url'] as String?,
-                      api: _api,
-                      radius: 64,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      OutlinedButton(
-                        onPressed: _busy ? null : _avatar,
-                        child: const Text('프로필 사진 변경'),
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final card = BoxDecoration(
+      color: t.card,
+      borderRadius: BorderRadius.circular(18),
+    );
+    return PopScope(
+      canPop: !_busy,
+      child: Scaffold(
+        backgroundColor: t.grouped,
+        appBar: clubAppBar(context, '프로필 편집'),
+        body: _error != null
+            ? ClubLoadError(error: _error!, retry: _load)
+            : _profile == null
+            ? const Center(child: CircularProgressIndicator())
+            : Form(
+                key: _form,
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+                  children: [
+                    Center(
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              color: t.accent,
+                              shape: BoxShape.circle,
+                            ),
+                            child: FeedAvatar(
+                              name: _profile!['nickname'] as String,
+                              avatarUrl: _profile!['avatar_url'] as String?,
+                              api: _api,
+                              radius: 48,
+                            ),
+                          ),
+                          Positioned(
+                            right: -4,
+                            bottom: -4,
+                            child: IconButton(
+                              tooltip: '사진 고르기',
+                              onPressed: _busy ? null : _avatar,
+                              style: IconButton.styleFrom(
+                                backgroundColor: t.strong,
+                                fixedSize: const Size(40, 40),
+                                side: BorderSide(color: t.grouped, width: 3),
+                              ),
+                              icon: RunlineIcon(
+                                RunlineIcons.camera,
+                                size: 18,
+                                strokeWidth: 1.8,
+                                color: t.onStrong,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      if (_profile!['avatar_url'] != null)
-                        TextButton(
-                          onPressed: _busy
-                              ? null
-                              : () => _save(removeAvatar: true),
-                          child: const Text('프로필 사진 삭제'),
-                        ),
-                    ],
-                  ),
-                  TextFormField(
-                    controller: _nickname,
-                    enabled: !_busy,
-                    maxLength: 30,
-                    decoration: const InputDecoration(
-                      labelText: '닉네임',
-                      helperText: '클럽과 피드 등 앱 전체에서 사용하는 이름이에요.',
-                      helperMaxLines: 2,
                     ),
-                    validator: (value) => value?.trim().isNotEmpty == true
-                        ? null
-                        : '닉네임을 입력해주세요.',
-                  ),
-                  FilledButton(
-                    onPressed: _busy ? null : () => _save(),
-                    child: const Text('프로필 저장'),
-                  ),
-                  if (_busy) const LinearProgressIndicator(),
-                ],
+                    const SizedBox(height: 12),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 8,
+                      children: [
+                        TextButton(
+                          onPressed: _busy ? null : _avatar,
+                          style: TextButton.styleFrom(foregroundColor: t.tint),
+                          child: const Text('프로필 사진 변경'),
+                        ),
+                        if (_profile!['avatar_url'] != null)
+                          TextButton(
+                            onPressed: _busy
+                                ? null
+                                : () => _save(removeAvatar: true),
+                            style: TextButton.styleFrom(
+                              foregroundColor: t.secondary,
+                            ),
+                            child: const Text('프로필 사진 삭제'),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+                      decoration: card,
+                      child: TextFormField(
+                        controller: _nickname,
+                        enabled: !_busy,
+                        maxLength: 30,
+                        style: TextStyle(
+                          color: t.label,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w500,
+                        ),
+                        decoration: InputDecoration(
+                          labelText: '닉네임',
+                          floatingLabelBehavior: FloatingLabelBehavior.always,
+                          labelStyle: TextStyle(
+                            color: t.secondary,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          helperText: '클럽과 피드 등 앱 전체에서 사용하는 이름이에요.',
+                          helperMaxLines: 2,
+                          helperStyle: TextStyle(
+                            color: t.secondary,
+                            fontSize: 12,
+                          ),
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          errorBorder: InputBorder.none,
+                          focusedErrorBorder: InputBorder.none,
+                          disabledBorder: InputBorder.none,
+                          filled: false,
+                          contentPadding: const EdgeInsets.only(top: 8),
+                        ),
+                        validator: (value) => value?.trim().isNotEmpty == true
+                            ? null
+                            : '닉네임을 입력해주세요.',
+                      ),
+                    ),
+                    if (_api.session.isSignedIn) ...[
+                      const SizedBox(height: 16),
+                      Container(
+                        height: 60,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        decoration: card,
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 36,
+                              height: 36,
+                              alignment: Alignment.center,
+                              decoration: const BoxDecoration(
+                                color: Color(0xFFFEE500),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const RunlineIcon(
+                                RunlineIcons.kakaoBubble,
+                                size: 18,
+                                fill: true,
+                                color: Color(0xD9000000),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                '카카오 계정',
+                                style: TextStyle(
+                                  color: t.label,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              '연결됨',
+                              style: TextStyle(
+                                color: t.tint,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    // TODO(profile): 한 줄 소개 (시안 프로필 편집, API 없음)
+                    const SizedBox(height: 24),
+                    FilledButton(
+                      onPressed: _busy ? null : () => _save(),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: t.accent,
+                        foregroundColor: t.ink,
+                        minimumSize: const Size.fromHeight(52),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        textStyle: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      child: const Text('프로필 저장'),
+                    ),
+                    if (_busy)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 8),
+                        child: LinearProgressIndicator(),
+                      ),
+                  ],
+                ),
               ),
-            ),
-    ),
-  );
+      ),
+    );
+  }
 }
