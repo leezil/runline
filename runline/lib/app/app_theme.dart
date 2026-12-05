@@ -269,8 +269,11 @@ abstract final class AppTheme {
         thickness: 0.5,
         space: 0.5,
       ),
+      // 앱 전체 스낵바: 떠 있는(floating) 형태라 Scaffold가 탭바(bottomNavigationBar)
+      // 위에 놓는다. 아래 여백을 따로 줘서 탭바 경계에 붙어 보이지 않게 한다.
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
+        insetPadding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         backgroundColor: const Color(0xEB111113), // rgba(17,17,19,0.92)
         contentTextStyle: const TextStyle(color: Colors.white, fontSize: 15),
         actionTextColor: t.accent,

@@ -158,6 +158,29 @@ void main() {
     expect(bar.value, 0);
   });
 
+  testWidgets('snack bars float above the tab bar', (tester) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(bottom: 34);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const RunlineApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('이번 주 목표를 정해볼까요?'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('weekly-goal-save')));
+    await tester.pumpAndSettle();
+
+    final snack = find.descendant(
+      of: find.byType(SnackBar),
+      matching: find.byType(Material),
+    );
+    final tabBar = tester.getRect(find.byType(NavigationBar));
+    expect(
+      tester.getRect(snack.first).bottom,
+      lessThanOrEqualTo(tabBar.top - 16),
+    );
+  });
+
   testWidgets('saved goal shows progress after a restart with no runs', (
     tester,
   ) async {
