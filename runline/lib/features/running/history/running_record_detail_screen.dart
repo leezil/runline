@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../../app/app_spacing.dart';
+import '../../../app/runline_tokens.dart';
+import '../../../shared/widgets/runline_icon.dart';
 import '../../../shared/widgets/runline_map_view.dart';
+import '../../club/club_ui.dart';
 import '../../../shared/widgets/running_map_data.dart';
 import '../route_navigation.dart';
 import 'running_history_repository.dart';
@@ -38,7 +42,8 @@ class _DetailState extends State<RunningRecordDetailScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('러닝 기록 상세')),
+    backgroundColor: context.tokens.grouped,
+    appBar: clubAppBar(context, '러닝 기록 상세'),
     body: FutureBuilder<RunningRecord?>(
       future: _record,
       builder: (context, state) {
@@ -66,78 +71,451 @@ class _DetailState extends State<RunningRecordDetailScreen> {
                 restored: passage,
               )
             : null;
-        final date = record.startedAt.toLocal();
-        final seconds = record.activeTime.inSeconds;
-        return ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Text(
-              route == null ? '자유 러닝 기록' : '그림 루트 러닝 · ${route.name}',
-              key: const Key('record-mode'),
+        final t = context.tokens;
+        final hasTrack = record.points.isNotEmpty;
+        return Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: AppLayout.maxContentWidth,
             ),
-            Text(
-              '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')} ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}',
-            ),
-            Text(
-              '이동 거리 ${(record.distanceMeters / 1000).toStringAsFixed(2)} km',
-            ),
-            Text(
-              '운동 시간 ${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')} · 평균 페이스 ${record.averagePace} /km',
-            ),
-            if (route != null) ...[
-              Text('선택 코스 ${route.distanceKm.toStringAsFixed(2)} km'),
-              Text(
-                nav == null
-                    ? '이전 기록: 코스 통과 정보 없음'
-                    : '코스 통과 ${(nav.progress * 100).toStringAsFixed(1)}% · ${nav.completed ? '완주' : '미완주'}',
-                key: const Key('record-passage'),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.xs,
+                AppSpacing.md,
+                AppSpacing.xl,
               ),
-              Wrap(
-                spacing: 8,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  FilterChip(
-                    label: const Text('추천 코스'),
-                    selected: _showRoute,
-                    onSelected: (value) => setState(() => _showRoute = value),
+                  if (hasTrack || route != null) ...[
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(AppRadius.card),
+                      child: SizedBox(
+                        height: 320,
+                        child: RunlineMapView(
+                          routeCoordinates: _showRoute
+                              ? route?.coordinates ?? const []
+                              : const [],
+                          completedRouteSegments: _showRoute
+                              ? nav?.completedSegments ?? const []
+                              : const [],
+                          trackSegments: _showTrack
+                              ? gpsSegments(record.points, record.segmentStarts)
+                              : const [],
+                          remainingRouteSegments: _showRoute
+                              ? nav?.unpassedSegments
+                              : null,
+                          routeRun: route != null,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        if (hasTrack)
+                          const _LegendChip(color: actualPurple, label: '달린 길'),
+                        if (route != null)
+                          const _LegendChip(
+                            color: pendingRouteBlue,
+                            label: '루트',
+                          ),
+                      ],
+                    ),
+                  ],
+                  if (!hasTrack) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    const _NoTrack(),
+                  ],
+                  const SizedBox(height: 20),
+                  Text(
+                    route == null ? '자유 러닝 기록' : '그림 루트 러닝 · ${route.name}',
+                    key: const Key('record-mode'),
+                    style: TextStyle(
+                      color: t.label,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                  FilterChip(
-                    label: const Text('실제 이동'),
-                    selected: _showTrack,
-                    onSelected: (value) => setState(() => _showTrack = value),
+                  const SizedBox(height: 2),
+                  Text(
+                    _dateLabel(record.startedAt.toLocal()),
+                    style: TextStyle(color: t.secondary, fontSize: 15),
                   ),
+                  const SizedBox(height: AppSpacing.md),
+                  _StatsCard(record: record),
+                  if (route != null) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    _CourseCard(
+                      courseKm: route.distanceKm,
+                      progress: nav?.progress,
+                      completed: nav?.completed,
+                      showRoute: _showRoute,
+                      showTrack: _showTrack,
+                      hasTrack: hasTrack,
+                      onRoute: (value) => setState(() => _showRoute = value),
+                      onTrack: (value) => setState(() => _showTrack = value),
+                    ),
+                  ],
                 ],
               ),
-            ],
-            const SizedBox(height: 8),
-            SizedBox(
-              height: 340,
-              child: RunlineMapView(
-                routeCoordinates: _showRoute
-                    ? route?.coordinates ?? const []
-                    : const [],
-                completedRouteSegments: _showRoute
-                    ? nav?.completedSegments ?? const []
-                    : const [],
-                trackSegments: _showTrack
-                    ? gpsSegments(record.points, record.segmentStarts)
-                    : const [],
-                remainingRouteSegments: _showRoute
-                    ? nav?.unpassedSegments
-                    : null,
-                routeRun: route != null,
-              ),
             ),
-            Text(
-              route == null
-                  ? '진한 핑크: 달린 길'
-                  : '진한 핑크: 달린 길 / 연한 핑크: 루트',
-            ),
-            if (record.points.isEmpty) const Text('저장된 GPS 좌표가 없습니다.'),
-          ],
+          ),
         );
       },
     ),
   );
+}
+
+const _weekdays = ['월', '화', '수', '목', '금', '토', '일'];
+
+String _dateLabel(DateTime date) {
+  final hour = date.hour % 12 == 0 ? 12 : date.hour % 12;
+  return '${date.year}년 ${date.month}월 ${date.day}일 (${_weekdays[date.weekday - 1]}) '
+      '${date.hour < 12 ? '오전' : '오후'} $hour:${date.minute.toString().padLeft(2, '0')}';
+}
+
+String _clock(Duration time) {
+  final s = time.inSeconds;
+  final mm = (s ~/ 60 % 60).toString().padLeft(2, '0');
+  final ss = (s % 60).toString().padLeft(2, '0');
+  return s >= 3600 ? '${s ~/ 3600}:$mm:$ss' : '${s ~/ 60}:$ss';
+}
+
+/// 지도 아래 작은 범례 칩.
+class _LegendChip extends StatelessWidget {
+  const _LegendChip({required this.color, required this.label});
+
+  final Color color;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: t.card,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 14,
+            height: 4,
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(label, style: TextStyle(color: t.secondary, fontSize: 12)),
+        ],
+      ),
+    );
+  }
+}
+
+/// GPS 좌표가 하나도 없는 기록의 빈 상태.
+class _NoTrack extends StatelessWidget {
+  const _NoTrack();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Container(
+      key: const Key('record-no-track'),
+      padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
+      decoration: BoxDecoration(
+        color: t.card,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+      ),
+      child: Column(
+        children: [
+          Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(
+              color: t.soft,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+            ),
+            child: Center(
+              child: RunlineIcon(RunlineIcons.map, size: 26, color: t.tint),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            '이번 러닝은 이동 기록이 없어요',
+            style: TextStyle(
+              color: t.label,
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 거리·시간·평균 페이스 큰 숫자 칸. 페이스를 셀 수 없으면 칸을 숨긴다.
+class _StatsCard extends StatelessWidget {
+  const _StatsCard({required this.record});
+
+  final RunningRecord record;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final pace = record.averagePace;
+    final cells = [
+      ('거리', (record.distanceMeters / 1000).toStringAsFixed(2), 'km'),
+      ('시간', _clock(record.activeTime), ''),
+      if (pace.contains(RegExp(r'\d'))) ('평균 페이스', pace, '/km'),
+    ];
+    return Container(
+      key: const Key('record-stats'),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+      decoration: BoxDecoration(
+        color: t.card,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+      ),
+      child: IntrinsicHeight(
+        child: Row(
+          children: [
+            for (final (i, (label, value, unit)) in cells.indexed) ...[
+              if (i > 0) VerticalDivider(width: 1, color: t.separator),
+              Expanded(
+                child: Column(
+                  children: [
+                    Text(
+                      label,
+                      style: TextStyle(color: t.secondary, fontSize: 13),
+                    ),
+                    const SizedBox(height: 4),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text.rich(
+                        TextSpan(
+                          text: value,
+                          children: [
+                            if (unit.isNotEmpty)
+                              TextSpan(
+                                text: ' $unit',
+                                style: TextStyle(
+                                  color: t.secondary,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                          ],
+                        ),
+                        style: TextStyle(
+                          color: t.label,
+                          fontSize: 26,
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 루트 러닝 코스 카드: 선택 코스 거리, 진행률, 완주 배지, 지도 표시 칩.
+class _CourseCard extends StatelessWidget {
+  const _CourseCard({
+    required this.courseKm,
+    required this.progress,
+    required this.completed,
+    required this.showRoute,
+    required this.showTrack,
+    required this.hasTrack,
+    required this.onRoute,
+    required this.onTrack,
+  });
+
+  final double courseKm;
+  final double? progress;
+  final bool? completed;
+  final bool showRoute, showTrack, hasTrack;
+  final ValueChanged<bool> onRoute, onTrack;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final done = completed == true;
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: t.card,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '선택 코스',
+                      style: TextStyle(color: t.secondary, fontSize: 13),
+                    ),
+                    Text(
+                      '${courseKm.toStringAsFixed(2)} km',
+                      style: TextStyle(
+                        color: t.label,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (completed != null)
+                Container(
+                  key: const Key('record-course-badge'),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: done ? t.accent : t.fill,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                  ),
+                  child: Text(
+                    done ? '완주' : '미완주',
+                    style: TextStyle(
+                      color: done ? t.ink : t.secondary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          if (progress case final value?) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+              child: LinearProgressIndicator(
+                value: value.clamp(0, 1).toDouble(),
+                minHeight: 8,
+                color: t.accent,
+                backgroundColor: t.skeleton,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '코스 통과 ${(value * 100).toStringAsFixed(1)}%',
+              key: const Key('record-passage'),
+              style: TextStyle(color: t.secondary, fontSize: 13),
+            ),
+          ] else
+            Text(
+              '이전 기록: 코스 통과 정보 없음',
+              style: TextStyle(color: t.secondary, fontSize: 13),
+            ),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            '지도에 표시',
+            style: TextStyle(
+              color: t.label,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
+            children: [
+              _ToggleChip(label: '추천 코스', selected: showRoute, onTap: onRoute),
+              if (hasTrack)
+                _ToggleChip(
+                  label: '실제 이동',
+                  selected: showTrack,
+                  onTap: onTrack,
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ToggleChip extends StatelessWidget {
+  const _ToggleChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final ValueChanged<bool> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final radius = BorderRadius.circular(AppRadius.pill);
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        color: selected ? t.soft : t.card,
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: BorderSide(color: selected ? t.tint : t.separator),
+        ),
+        child: InkWell(
+          borderRadius: radius,
+          onTap: () => onTap(!selected),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 36),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (selected) ...[
+                  RunlineIcon(
+                    RunlineIcons.check,
+                    size: 14,
+                    strokeWidth: 2.6,
+                    color: t.tint,
+                  ),
+                  const SizedBox(width: 4),
+                ],
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: selected ? t.tint : t.label,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Optional independent browser; does not change or replace ActivityScreen.

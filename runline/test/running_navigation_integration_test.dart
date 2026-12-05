@@ -430,6 +430,8 @@ void main() {
       expect(map().completedRouteSegments, hasLength(1));
       expect(map().followLocation, isFalse);
       expect(find.textContaining('10.0%'), findsOneWidget);
+      await tester.ensureVisible(find.text('추천 코스'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('추천 코스'));
       await tester.pump();
       expect(map().routeCoordinates, isEmpty);
@@ -472,6 +474,40 @@ void main() {
             .trackSegments,
         hasLength(1),
       );
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+  testWidgets(
+    'detail without GPS shows the empty state and hides unknown pace',
+    (tester) async {
+      final repository = FakeRunningHistory();
+      await repository.save(
+        RunningRecord(
+          id: 'no-track',
+          startedAt: epoch,
+          updatedAt: epoch,
+          revision: 1,
+          status: RunningStatus.finished,
+          activeTime: const Duration(seconds: 5),
+          distanceMeters: 0,
+          points: const [],
+          segmentStarts: const [],
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RunningRecordDetailScreen(
+            recordId: 'no-track',
+            repository: repository,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('이번 러닝은 이동 기록이 없어요'), findsOneWidget);
+      expect(find.byType(RunlineMapView), findsNothing);
+      expect(find.text('평균 페이스'), findsNothing);
+      expect(find.textContaining('--'), findsNothing);
+      expect(find.text('거리'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
