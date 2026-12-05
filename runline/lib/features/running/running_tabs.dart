@@ -853,10 +853,11 @@ class _LegendDot extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: 10,
     height: 10,
+    // 지도 위 현재 위치 마커와 같은 모양: 진한 핑크 점 + 흰 테두리
     decoration: BoxDecoration(
-      color: Colors.white,
+      color: RunlinePalette.lightTint,
       shape: BoxShape.circle,
-      border: Border.all(color: RunlinePalette.accent, width: 2),
+      border: Border.all(color: Colors.white, width: 2),
     ),
   );
 }

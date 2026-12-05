@@ -373,7 +373,8 @@ const stringsEn = <String, String>{
   '코스 시작점에서 순서대로 진행하세요. 주황 화살표로 다음 방향을 확인하세요.': "Start at the course start and follow in order. The orange arrow shows the way.",
   '진한 핑크: 달린 길 / 연한 핑크: 루트 · 주황 화살표: 진행 방향':
       "Dark pink: your path / light pink: route · orange arrow: direction",
-  '진한 핑크: 달린 길 · 청록 마커: 현재 위치': "Dark pink: your path · teal marker: you",
+  '핑크 선: 달린 길 · 흰 테두리 진한 핑크 점: 현재 위치':
+      "Pink line: your path · dark pink dot with white ring: you",
   '현재 위치 추적 중': "Following your location",
   '현재 위치로 돌아가기': "Back to my location",
   '내 위치': "My location",
