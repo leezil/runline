@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:runline/features/running/running_tabs.dart';
 import 'package:kakao_map_sdk/kakao_map_sdk.dart';
 import 'package:runline/app/kakao_map_bootstrap.dart';
 import 'package:runline/features/running/running_screen.dart';
@@ -114,9 +115,7 @@ void main() {
       }
       // 5분 목표는 6분이 지나 달성했지만 타이머는 계속 돈다.
       expect(
-        find.text(
-          goal is DistanceGoal ? '남은 거리 7.00km' : '목표 달성! 계속 달려도 기록돼요',
-        ),
+        find.text(goal is DistanceGoal ? '남은 거리 7.00km' : '목표 달성! 계속 달려도 기록돼요'),
         findsOneWidget,
       );
       // 옆으로 넘겨 지도 → 구간 페이스
@@ -186,6 +185,11 @@ void main() {
     await tester.tap(find.text('구간 페이스'));
     await tester.pumpAndSettle();
     expect(find.text('1km를 달리면 첫 구간 기록이 생겨요').hitTestable(), findsOneWidget);
+    // 자유 러닝의 구간 페이스는 지금처럼 어두운 화면 색이다.
+    expect(
+      tester.widget<Text>(find.text('1km를 달리면 첫 구간 기록이 생겨요')).style!.color,
+      RunningColors.sub,
+    );
     await tester.tap(find.text('기록'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('gps-status')).hitTestable(), findsOneWidget);

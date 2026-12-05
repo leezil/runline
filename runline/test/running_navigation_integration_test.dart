@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:runline/app/runline_tokens.dart';
 import 'package:kakao_map_sdk/kakao_map_sdk.dart';
 import 'package:sembast/sembast_memory.dart';
 import 'package:runline/features/route_recommendation/recommended_route.dart';
@@ -177,6 +178,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(page(), 1);
       expect(find.text('가장 빠른 구간'), findsOneWidget);
+      // 루트 러닝의 구간 페이스는 흰 시트와 어울리게 밝은 색으로 보인다.
+      expect(
+        tester.widget<Text>(find.text('가장 빠른 구간')).style!.color,
+        RunlineTokens.light.secondary,
+      );
       await tester.tap(find.byKey(const ValueKey('route-run-page-0')));
       await tester.pumpAndSettle();
       expect(page(), 0);

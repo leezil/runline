@@ -533,11 +533,15 @@ class RunningSplitPage extends StatefulWidget {
     required this.distanceKm,
     required this.pace,
     required this.bottomInset,
+    this.light = false,
   });
 
   final RunningMeasurement measurement;
   final double distanceKm;
   final String pace;
+
+  /// true면 밝은 배경용 색(루트 러닝). 기본은 어두운 러닝 화면 색.
+  final bool light;
 
   /// 아래 조작 영역에 가려지지 않도록 비워 둘 높이.
   final double bottomInset;
@@ -567,18 +571,21 @@ class _RunningSplitPageState extends State<RunningSplitPage> {
         : splits.reduce((a, b) => a <= b ? a : b);
     final completedKm = splits.length;
     final currentKm = (widget.distanceKm - completedKm).clamp(0.0, 1.0);
-    const divider = Divider(
-      height: .5,
-      thickness: .5,
-      color: RunningColors.separator,
-    );
+    final c = widget.light
+        ? _SplitColors.light(context.tokens)
+        : _SplitColors.dark;
+    final divider = Divider(height: .5, thickness: .5, color: c.separator);
     return ListView(
       padding: EdgeInsets.fromLTRB(20, AppSpacing.md, 20, widget.bottomInset),
       children: [
         Row(
           children: [
             Expanded(
-              child: _SummaryCard(label: '평균 페이스', value: widget.pace),
+              child: _SummaryCard(
+                label: '평균 페이스',
+                value: widget.pace,
+                colors: c,
+              ),
             ),
             const SizedBox(width: AppSpacing.xs),
             Expanded(
@@ -586,6 +593,7 @@ class _RunningSplitPageState extends State<RunningSplitPage> {
                 label: '가장 빠른 구간',
                 value: fastest == null ? '--' : _formatPace(fastest),
                 accent: fastest != null,
+                colors: c,
               ),
             ),
           ],
@@ -594,7 +602,7 @@ class _RunningSplitPageState extends State<RunningSplitPage> {
         ClipRRect(
           borderRadius: BorderRadius.circular(AppRadius.card),
           child: ColoredBox(
-            color: RunningColors.card,
+            color: c.card,
             child: Column(
               children: [
                 for (final (index, split) in splits.indexed) ...[
@@ -605,25 +613,65 @@ class _RunningSplitPageState extends State<RunningSplitPage> {
                     fraction: fastest!.inMicroseconds / split.inMicroseconds,
                     pace: _formatPace(split),
                     fastest: split == fastest,
+                    colors: c,
                   ),
                 ],
                 if (splits.isNotEmpty) divider,
-                _CurrentSplitRow(km: completedKm + 1, distanceKm: currentKm),
+                _CurrentSplitRow(
+                  km: completedKm + 1,
+                  distanceKm: currentKm,
+                  colors: c,
+                ),
               ],
             ),
           ),
         ),
         if (splits.isEmpty) ...[
           const SizedBox(height: AppSpacing.sm),
-          const Text(
+          Text(
             '1km를 달리면 첫 구간 기록이 생겨요',
             textAlign: TextAlign.center,
-            style: TextStyle(color: RunningColors.sub, fontSize: 13),
+            style: TextStyle(color: c.sub, fontSize: 13),
           ),
         ],
       ],
     );
   }
+}
+
+/// 구간 페이스 페이지 색. 어두운 러닝 화면(기본)과 밝은 루트 러닝 화면.
+class _SplitColors {
+  const _SplitColors({
+    required this.card,
+    required this.separator,
+    required this.label,
+    required this.sub,
+    required this.faint,
+    required this.current,
+    required this.accentText,
+  });
+
+  static const dark = _SplitColors(
+    card: RunningColors.card,
+    separator: RunningColors.separator,
+    label: RunningColors.label,
+    sub: RunningColors.sub,
+    faint: RunningColors.faint,
+    current: Color(0x80FFFFFF),
+    accentText: RunlinePalette.accent,
+  );
+
+  factory _SplitColors.light(RunlineTokens t) => _SplitColors(
+    card: t.grouped,
+    separator: t.separator,
+    label: t.label,
+    sub: t.secondary,
+    faint: t.fill,
+    current: t.tertiary,
+    accentText: t.tint,
+  );
+
+  final Color card, separator, label, sub, faint, current, accentText;
 }
 
 class _KeepAlive extends StatefulWidget {
@@ -812,12 +860,14 @@ class _SummaryCard extends StatelessWidget {
   const _SummaryCard({
     required this.label,
     required this.value,
+    required this.colors,
     this.accent = false,
   });
 
   final String label;
   final String value;
   final bool accent;
+  final _SplitColors colors;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -826,20 +876,17 @@ class _SummaryCard extends StatelessWidget {
       vertical: AppSpacing.sm,
     ),
     decoration: BoxDecoration(
-      color: RunningColors.card,
+      color: colors.card,
       borderRadius: BorderRadius.circular(18),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: const TextStyle(color: RunningColors.sub, fontSize: 12),
-        ),
+        Text(label, style: TextStyle(color: colors.sub, fontSize: 12)),
         Text(
           value,
           style: TextStyle(
-            color: accent ? RunlinePalette.accent : RunningColors.label,
+            color: accent ? colors.accentText : colors.label,
             fontSize: 24,
             fontWeight: FontWeight.w700,
             fontFeatures: const [FontFeature.tabularFigures()],
@@ -856,12 +903,14 @@ class _SplitRow extends StatelessWidget {
     required this.fraction,
     required this.pace,
     required this.fastest,
+    required this.colors,
   });
 
   final int km;
   final double fraction;
   final String pace;
   final bool fastest;
+  final _SplitColors colors;
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -874,12 +923,17 @@ class _SplitRow extends StatelessWidget {
             width: 40,
             child: Text(
               '${km}km',
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+              style: TextStyle(
+                color: colors.label,
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: _InlineBar(
+              track: colors.faint,
               fraction: fraction,
               color: fastest
                   ? RunlinePalette.accent
@@ -892,10 +946,11 @@ class _SplitRow extends StatelessWidget {
             child: Text(
               pace,
               textAlign: TextAlign.right,
-              style: const TextStyle(
+              style: TextStyle(
+                color: colors.label,
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
-                fontFeatures: [FontFeature.tabularFigures()],
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
           ),
@@ -926,10 +981,15 @@ class _SplitRow extends StatelessWidget {
 }
 
 class _CurrentSplitRow extends StatelessWidget {
-  const _CurrentSplitRow({required this.km, required this.distanceKm});
+  const _CurrentSplitRow({
+    required this.km,
+    required this.distanceKm,
+    required this.colors,
+  });
 
   final int km;
   final double distanceKm;
+  final _SplitColors colors;
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -942,8 +1002,8 @@ class _CurrentSplitRow extends StatelessWidget {
             width: 40,
             child: Text(
               '${km}km',
-              style: const TextStyle(
-                color: RunlinePalette.accent,
+              style: TextStyle(
+                color: colors.accentText,
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
               ),
@@ -952,17 +1012,18 @@ class _CurrentSplitRow extends StatelessWidget {
           const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: _InlineBar(
+              track: colors.faint,
               fraction: distanceKm,
-              color: const Color(0x80FFFFFF),
+              color: colors.current,
             ),
           ),
           const SizedBox(width: AppSpacing.sm),
           Text(
             '진행 중 ${distanceKm.toStringAsFixed(2)}km',
-            style: const TextStyle(
-              color: RunningColors.sub,
+            style: TextStyle(
+              color: colors.sub,
               fontSize: 13,
-              fontFeatures: [FontFeature.tabularFigures()],
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         ],
@@ -972,17 +1033,22 @@ class _CurrentSplitRow extends StatelessWidget {
 }
 
 class _InlineBar extends StatelessWidget {
-  const _InlineBar({required this.fraction, required this.color});
+  const _InlineBar({
+    required this.fraction,
+    required this.color,
+    required this.track,
+  });
 
   final double fraction;
   final Color color;
+  final Color track;
 
   @override
   Widget build(BuildContext context) => Container(
     height: 8,
     alignment: Alignment.centerLeft,
     decoration: BoxDecoration(
-      color: RunningColors.faint,
+      color: track,
       borderRadius: BorderRadius.circular(AppRadius.pill),
     ),
     child: FractionallySizedBox(
@@ -1308,17 +1374,15 @@ class _RouteRunningDashboardState extends State<RouteRunningDashboard> {
                 _KeepAlive(child: _mapPage(media)),
                 _KeepAlive(
                   child: ColoredBox(
-                    color: RunningColors.bg,
+                    color: context.tokens.bg,
                     child: Padding(
                       padding: EdgeInsets.only(top: media.padding.top),
-                      child: DefaultTextStyle.merge(
-                        style: const TextStyle(color: RunningColors.label),
-                        child: RunningSplitPage(
-                          measurement: widget.measurement,
-                          distanceKm: widget.distanceKm,
-                          pace: widget.pace,
-                          bottomInset: RouteBottomSheet.overlap + AppSpacing.md,
-                        ),
+                      child: RunningSplitPage(
+                        measurement: widget.measurement,
+                        distanceKm: widget.distanceKm,
+                        pace: widget.pace,
+                        bottomInset: RouteBottomSheet.overlap + AppSpacing.md,
+                        light: true,
                       ),
                     ),
                   ),
