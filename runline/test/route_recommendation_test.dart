@@ -6,6 +6,7 @@ import 'package:runline/features/route_drawing/drawing_controller.dart';
 import 'package:runline/features/route_drawing/route_generation_screen.dart';
 import 'package:runline/features/route_recommendation/recommended_route.dart';
 import 'package:runline/features/route_recommendation/route_recommendation_screen.dart';
+import 'package:runline/features/running/running_goal.dart';
 import 'package:runline/features/running/running_screen.dart';
 import 'package:runline/shared/widgets/runline_icon.dart';
 import 'package:runline/shared/widgets/runline_map_view.dart';
@@ -225,6 +226,85 @@ void main() {
       expect(button.center.dx, 700);
       expect(tester.getRect(find.text('다시 그리기')).left, greaterThan(400));
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'route start screen shows the course full screen and starts on tap',
+    (tester) async {
+      final route = RecommendedRoute(
+        id: 'start-screen',
+        name: '서울숲 하트',
+        distanceKm: 6.2,
+        estimatedDuration: const Duration(minutes: 40),
+        coordinates: const [LatLng(37.5, 127.1), LatLng(37.51, 127.11)],
+        source: RouteDataSource.api,
+      );
+      var located = 0;
+      final navigator = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: navigator,
+          home: const Scaffold(body: Text('추천')),
+        ),
+      );
+      navigator.currentState!.push(
+        MaterialPageRoute<void>(
+          builder: (_) => RouteStartScreen(
+            route: route,
+            goal: RunningGoal.distance(route.distanceKm),
+            locate: () async {
+              located++;
+              return const LatLng(37.505, 127.105);
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      RunlineMapView map() =>
+          tester.widget<RunlineMapView>(find.byType(RunlineMapView));
+      expect(map().routeCoordinates, same(route.coordinates));
+      expect(map().currentPosition, isNull);
+      expect(find.text('코스 준비 완료'), findsOneWidget);
+      expect(find.text('서울숲 하트 · 6.2km'), findsOneWidget);
+      // 시작점에서 출발해야 진행되므로 "어디서 시작해도 돼요"는 보여주지 않는다.
+      expect(find.textContaining('어디서 시작해도'), findsNothing);
+      expect(find.byType(RunningScreen), findsNothing);
+
+      // 내 위치: 누를 때만 위치를 한 번 읽고 지도를 그 위치로 옮긴다.
+      expect(located, 0);
+      await tester.tap(find.byKey(const Key('route-start-locate')));
+      await tester.pumpAndSettle();
+      expect(located, 1);
+      expect(map().currentPosition, const LatLng(37.505, 127.105));
+      expect(map().followLocation, isTrue);
+      expect(map().recenterToken, 1);
+      map().onUserGesture!();
+      await tester.pump();
+      expect(map().followLocation, isFalse);
+
+      // 뒤로 버튼은 추천 화면으로 돌아간다.
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('추천'), findsOneWidget);
+
+      navigator.currentState!.push(
+        MaterialPageRoute<void>(
+          builder: (_) => RouteStartScreen(
+            route: route,
+            goal: RunningGoal.distance(route.distanceKm),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('route-start-run')));
+      await tester.pumpAndSettle();
+      final running = tester.widget<RunningScreen>(find.byType(RunningScreen));
+      expect(running.selectedRoute, same(route));
+      expect(running.goal, isA<DistanceGoal>());
+      expect(find.byType(RouteStartScreen), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
     },
   );
 }

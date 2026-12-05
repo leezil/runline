@@ -1098,3 +1098,88 @@ List<Duration> _buildSplits(RunningMeasurement measurement) {
   }
   return result;
 }
+
+/// 루트 러닝 지도 위에 띄우는 동그란 흰 버튼 (뒤로·내 위치·화면 잠금).
+class RouteMapButton extends StatelessWidget {
+  const RouteMapButton({
+    super.key,
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+    this.selected = false,
+    this.fill = false,
+  });
+
+  final String tooltip;
+  final String icon;
+  final VoidCallback? onPressed;
+
+  /// 켜진 상태(화면 잠금, 위치 따라가기)는 진한 배경으로 보여준다.
+  final bool selected;
+  final bool fill;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Tooltip(
+      message: tooltip,
+      child: Opacity(
+        opacity: onPressed == null ? .4 : 1,
+        child: Material(
+          color: selected ? t.strong : t.card,
+          elevation: 3,
+          shadowColor: const Color(0x40000000),
+          shape: CircleBorder(side: BorderSide(color: t.separator, width: .5)),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onPressed,
+            child: SizedBox.square(
+              dimension: 52,
+              child: Center(
+                child: RunlineIcon(
+                  icon,
+                  size: 22,
+                  strokeWidth: 2.2,
+                  fill: fill,
+                  color: selected ? t.onStrong : t.label,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 지도 아래에 붙는 흰 시트. 위 모서리를 둥글게 해서 지도 위로 살짝 겹친다.
+class RouteBottomSheet extends StatelessWidget {
+  const RouteBottomSheet({super.key, required this.child});
+
+  /// 지도 위로 겹치는 높이 (둥근 모서리 만큼).
+  static const overlap = 24.0;
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Transform.translate(
+      offset: const Offset(0, -overlap),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: t.card,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x1F000000),
+              blurRadius: 16,
+              offset: Offset(0, -2),
+            ),
+          ],
+        ),
+        child: child,
+      ),
+    );
+  }
+}

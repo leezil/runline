@@ -43,6 +43,11 @@ void main() {
       await tester.ensureVisible(start);
       await tester.tap(start);
       await tester.pumpAndSettle();
+      // 시작 전 화면에서 코스를 보고 '시작'을 눌러야 러닝이 시작된다.
+      expect(find.byType(RunningScreen), findsNothing);
+      expect(find.text('코스 준비 완료'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('route-start-run')));
+      await tester.pumpAndSettle();
       final screen = tester.widget<RunningScreen>(find.byType(RunningScreen));
       expect(screen.selectedRoute, same(selected));
       expect(find.text('${selected.name} · 6.2km'), findsOneWidget);

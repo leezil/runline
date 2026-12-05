@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:kakao_map_sdk/kakao_map_sdk.dart' show LatLng;
 
 import '../../app/app_spacing.dart';
 import '../../app/runline_tokens.dart';
@@ -9,6 +12,8 @@ import 'recommended_route.dart';
 import '../route_generation/route_api.dart';
 import '../running/running_screen.dart';
 import '../running/running_goal.dart';
+import '../running/running_location.dart';
+import '../running/running_tabs.dart';
 
 /// 루트 그리기 2단계. 기준 시안: docs/design/RUNLINE_screens/09_draw_step2.png
 ///
@@ -57,8 +62,9 @@ class _RouteRecommendationScreenState extends State<RouteRecommendationScreen> {
       ? null
       : () => Navigator.of(context).push<void>(
           MaterialPageRoute(
-            builder: (_) => RunningScreen(
-              selectedRoute: _selectedRoute,
+            // 바로 달리지 않고 시작 전 화면에서 코스를 확인한 뒤 '시작'을 누른다.
+            builder: (_) => RouteStartScreen(
+              route: _selectedRoute,
               goal: RunningGoal.distance(_selectedRoute.distanceKm),
             ),
           ),
@@ -373,6 +379,198 @@ class _RouteOption extends StatelessWidget {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 루트 러닝 시작 전 화면: 지도 전체에 코스를 깔고, 아래 시트에서 '시작'을 누른다.
+///
+/// '시작'은 예전 추천 화면의 시작 버튼과 같은 RunningScreen을 띄운다. 이 화면을
+/// 대신하므로 러닝 중 "나가기"는 예전처럼 추천 화면으로 돌아간다.
+// TODO(route-run): 시안의 출발점 표시와 출발점 위 말풍선은 지도 위젯이 출발점 마커와
+// 화면 좌표 변환을 제공하지 않아 넣지 않았다. "한 바퀴 코스예요 / 어디서 시작해도 돼요"는
+// 코스 통과 판정이 시작점에서 출발해야 진행되므로(route_navigation) 보여주지 않는다.
+class RouteStartScreen extends StatefulWidget {
+  const RouteStartScreen({
+    super.key,
+    required this.route,
+    required this.goal,
+    this.locate,
+  });
+
+  final RecommendedRoute route;
+  final RunningGoal goal;
+
+  /// 내 위치 버튼이 쓰는 한 번짜리 위치 확인. 없으면 기기 GPS를 한 번 읽는다.
+  final Future<LatLng?> Function()? locate;
+
+  @override
+  State<RouteStartScreen> createState() => _RouteStartScreenState();
+}
+
+class _RouteStartScreenState extends State<RouteStartScreen> {
+  LatLng? _position;
+  bool _locating = false;
+  bool _following = false;
+  int _recenter = 0;
+
+  /// 권한·위치 서비스 확인은 러닝과 같은 방식을 쓰고, 위치는 한 번만 읽는다.
+  static Future<LatLng?> _deviceLocation() async {
+    if (await GeolocatorRunningLocation().prepare() != null) return null;
+    final position = await Geolocator.getCurrentPosition();
+    return LatLng(position.latitude, position.longitude);
+  }
+
+  Future<void> _locate() async {
+    if (_locating) return;
+    setState(() => _locating = true);
+    LatLng? position;
+    try {
+      position = await (widget.locate ?? _deviceLocation)();
+    } catch (_) {
+      position = null;
+    }
+    if (!mounted) return;
+    setState(() {
+      _locating = false;
+      if (position != null) {
+        _position = position;
+        _following = true;
+        _recenter++;
+      }
+    });
+    if (position == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('현재 위치를 확인하지 못했어요. 위치 권한과 GPS를 확인해주세요.')),
+      );
+    }
+  }
+
+  void _start() => Navigator.of(context).pushReplacement<void, void>(
+    MaterialPageRoute(
+      builder: (_) =>
+          RunningScreen(selectedRoute: widget.route, goal: widget.goal),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final media = MediaQuery.of(context);
+    final km = widget.route.distanceKm;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark,
+      child: Scaffold(
+        backgroundColor: t.card,
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  ColoredBox(
+                    color: t.mapBg,
+                    child: Semantics(
+                      label: '코스 지도',
+                      child: RunlineMapView(
+                        routeCoordinates: widget.route.coordinates,
+                        routeRun: true,
+                        currentPosition: _position,
+                        followLocation: _following,
+                        recenterToken: _recenter,
+                        onUserGesture: () {
+                          if (_following) setState(() => _following = false);
+                        },
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: AppSpacing.md,
+                    top: media.padding.top + AppSpacing.xs,
+                    child: RouteMapButton(
+                      tooltip: MaterialLocalizations.of(context)
+                          .backButtonTooltip,
+                      icon: RunlineIcons.chevronLeft,
+                      onPressed: () => Navigator.of(context).maybePop(),
+                    ),
+                  ),
+                  Positioned(
+                    right: AppSpacing.md,
+                    bottom: RouteBottomSheet.overlap + AppSpacing.md,
+                    child: RouteMapButton(
+                      key: const Key('route-start-locate'),
+                      tooltip: '내 위치',
+                      icon: RunlineIcons.location,
+                      selected: _following,
+                      onPressed: _locating ? null : _locate,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            RouteBottomSheet(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.lg,
+                  AppSpacing.lg,
+                  AppSpacing.md + media.padding.bottom,
+                ),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: AppLayout.maxContentWidth,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          '코스 준비 완료',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: t.secondary, fontSize: 15),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${widget.route.name} · ${km == km.roundToDouble() ? km.toStringAsFixed(0) : km.toStringAsFixed(1)}km',
+                          key: const Key('route-start-summary'),
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: t.label,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        FilledButton(
+                          key: const Key('route-start-run'),
+                          onPressed: _start,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: t.accent,
+                            foregroundColor: t.ink,
+                            minimumSize: const Size.fromHeight(56),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            textStyle: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          child: const Text('시작'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
