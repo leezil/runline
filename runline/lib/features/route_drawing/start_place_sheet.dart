@@ -4,6 +4,7 @@ import '../../app/app_spacing.dart';
 import '../../app/runline_tokens.dart';
 import '../../shared/widgets/runline_icon.dart';
 import 'route_place_search.dart';
+import '../../app/app_strings.dart';
 
 /// 출발 위치 시트. 기준 시안: docs/design/RUNLINE_screens/08_start_place.png
 ///
@@ -70,7 +71,7 @@ class StartPlaceSheet extends StatelessWidget {
               alignment: Alignment.center,
               children: [
                 Text(
-                  '출발 위치',
+                  context.tr('출발 위치'),
                   style: TextStyle(
                     color: t.label,
                     fontSize: 17,
@@ -80,7 +81,7 @@ class StartPlaceSheet extends StatelessWidget {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: IconButton(
-                    tooltip: '닫기',
+                    tooltip: context.tr('닫기'),
                     onPressed: () => Navigator.of(context).pop(),
                     icon: Container(
                       width: 36,
@@ -163,7 +164,7 @@ class StartPlaceSheet extends StatelessWidget {
                 if (!canSearch) ...[
                   const SizedBox(height: AppSpacing.md),
                   Text(
-                    '장소 검색을 사용할 수 없어요. 출발 위치의 좌표를 입력해주세요.',
+                    context.tr('장소 검색을 사용할 수 없어요. 출발 위치의 좌표를 입력해주세요.'),
                     style: TextStyle(color: t.secondary, fontSize: 14),
                   ),
                   if (manualEntry case final Widget entry) ...[
@@ -177,7 +178,7 @@ class StartPlaceSheet extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(top: AppSpacing.lg),
                     child: Text(
-                      canSearch ? '공원 이름이나 역 이름으로 찾아보세요' : '',
+                      canSearch ? context.tr('공원 이름이나 역 이름으로 찾아보세요') : '',
                       textAlign: TextAlign.center,
                       style: sectionTitle.copyWith(
                         color: t.secondary,
@@ -219,7 +220,7 @@ class _SearchField extends StatelessWidget {
       decoration: InputDecoration(
         filled: true,
         fillColor: t.card,
-        hintText: '공원, 역, 주소로 검색',
+        hintText: context.tr('공원, 역, 주소로 검색'),
         hintStyle: TextStyle(color: t.secondary, fontSize: 16),
         prefixIcon: Padding(
           padding: const EdgeInsets.only(left: 14, right: AppSpacing.xs),
@@ -230,10 +231,10 @@ class _SearchField extends StatelessWidget {
           minHeight: 18,
         ),
         suffixIcon: IconButton(
-          tooltip: '장소 검색',
+          tooltip: context.tr('장소 검색'),
           onPressed: enabled ? onSearch : null,
           icon: Text(
-            '검색',
+            context.tr('검색'),
             style: TextStyle(
               color: t.tint,
               fontSize: 15,
@@ -301,7 +302,7 @@ class _CurrentLocationTile extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '현재 위치에서 출발',
+                        context.tr('현재 위치에서 출발'),
                         style: TextStyle(
                           color: t.label,
                           fontSize: 16,
@@ -310,7 +311,7 @@ class _CurrentLocationTile extends StatelessWidget {
                       ),
                       // TODO: 기능 연결 필요 (시안 08_start_place) - 현재 위치 주소 표시. 좌표→주소 변환 없음
                       Text(
-                        'GPS · 루트를 찾을 때 위치를 확인해요',
+                        context.tr('GPS · 루트를 찾을 때 위치를 확인해요'),
                         style: TextStyle(color: t.secondary, fontSize: 13),
                       ),
                     ],

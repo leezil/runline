@@ -9,6 +9,7 @@ import '../../shared/widgets/runline_icon.dart';
 import 'feed_profile_screen.dart';
 import 'feed_post_screen.dart';
 import 'widgets/feed_avatar.dart';
+import '../../app/app_strings.dart';
 
 class FeedScreen extends StatefulWidget {
   const FeedScreen({super.key, this.api});
@@ -123,8 +124,8 @@ class _FeedScreenState extends State<FeedScreen> {
       if (mounted && generation == _generation) {
         setState(
           () => _error = error is RunlineApiException
-              ? error.message
-              : '피드를 불러오지 못했어요.',
+              ? tr(error.message)
+              : context.tr('피드를 불러오지 못했어요.'),
         );
       }
     } finally {
@@ -214,7 +215,9 @@ class _FeedScreenState extends State<FeedScreen> {
   Widget _post(Map<String, dynamic> post) {
     final t = context.tokens;
     final nickname = (post['author']['nickname'] as String?)?.trim();
-    final name = nickname != null && nickname.isNotEmpty ? nickname : '러너';
+    final name = nickname != null && nickname.isNotEmpty
+        ? nickname
+        : context.tr('러너');
     final created = DateTime.tryParse(
       (post['createdAt'] ?? post['created_at'])?.toString() ?? '',
     )?.toLocal();
@@ -236,7 +239,9 @@ class _FeedScreenState extends State<FeedScreen> {
               child: Row(
                 children: [
                   FeedAvatar(
-                    name: post['author']['nickname'] as String? ?? '러너',
+                    name:
+                        post['author']['nickname'] as String? ??
+                        context.tr('러너'),
                     avatarUrl: post['author']['avatarUrl'] as String?,
                     api: _api,
                   ),
@@ -257,7 +262,10 @@ class _FeedScreenState extends State<FeedScreen> {
                         ),
                         if (created != null)
                           Text(
-                            '${created.month}월 ${created.day}일',
+                            context.tr('{0}월 {1}일', {
+                              '0': created.month,
+                              '1': created.day,
+                            }),
                             style: TextStyle(color: t.secondary, fontSize: 13),
                           ),
                       ],
@@ -354,7 +362,7 @@ class _FeedScreenState extends State<FeedScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            '피드',
+                            context.tr('피드'),
                             style: TextStyle(
                               color: t.label,
                               fontSize: 34,
@@ -371,7 +379,7 @@ class _FeedScreenState extends State<FeedScreen> {
                             size: 24,
                             color: signedIn ? t.tint : t.tertiary,
                           ),
-                          tooltip: '내 프로필',
+                          tooltip: context.tr('내 프로필'),
                         ),
                         IconButton(
                           onPressed: signedIn ? _compose : null,
@@ -380,7 +388,7 @@ class _FeedScreenState extends State<FeedScreen> {
                             size: 26,
                             color: signedIn ? t.tint : t.tertiary,
                           ),
-                          tooltip: '게시글 작성',
+                          tooltip: context.tr('게시글 작성'),
                         ),
                       ],
                     ),
@@ -402,7 +410,7 @@ class _FeedScreenState extends State<FeedScreen> {
                             child: Align(
                               alignment: Alignment.centerLeft,
                               child: Text(
-                                '러닝 일상을 공유해보세요',
+                                context.tr('러닝 일상을 공유해보세요'),
                                 style: TextStyle(
                                   color: t.secondary,
                                   fontSize: 16,
@@ -418,8 +426,8 @@ class _FeedScreenState extends State<FeedScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                   child: Row(
                     children: [
-                      _timelineChip('recommended', '추천'),
-                      _timelineChip('following', '팔로잉'),
+                      _timelineChip('recommended', context.tr('추천')),
+                      _timelineChip('following', context.tr('팔로잉')),
                     ],
                   ),
                 ),
@@ -428,7 +436,7 @@ class _FeedScreenState extends State<FeedScreen> {
                   Padding(
                     padding: const EdgeInsets.all(24),
                     child: Text(
-                      '로그인하면 러너들의 사진과 게시글을 볼 수 있어요.',
+                      context.tr('로그인하면 러너들의 사진과 게시글을 볼 수 있어요.'),
                       textAlign: TextAlign.center,
                       style: message,
                     ),
@@ -438,13 +446,13 @@ class _FeedScreenState extends State<FeedScreen> {
                     onPressed: _loading
                         ? null
                         : () => _load(reset: _failedReset),
-                    child: Text('$_error 다시 시도'),
+                    child: Text(context.tr('{0} 다시 시도', {'0': _error})),
                   ),
                 if (!_loading && _error == null && _posts.isEmpty && signedIn)
                   Padding(
                     padding: const EdgeInsets.all(24),
                     child: Text(
-                      '첫 러닝 소식을 남겨보세요.',
+                      context.tr('첫 러닝 소식을 남겨보세요.'),
                       textAlign: TextAlign.center,
                       style: message,
                     ),
@@ -456,7 +464,7 @@ class _FeedScreenState extends State<FeedScreen> {
                     child: Center(child: CircularProgressIndicator()),
                   ),
                 if (!_loading && _error == null && _cursor != null)
-                  TextButton(onPressed: _load, child: const Text('더 보기')),
+                  TextButton(onPressed: _load, child: Text(context.tr('더 보기'))),
               ],
             ),
           ),

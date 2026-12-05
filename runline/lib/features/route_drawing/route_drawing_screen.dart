@@ -8,6 +8,7 @@ import 'drawing_canvas.dart';
 import 'drawing_controller.dart';
 import 'drawing_presets.dart';
 import 'route_generation_screen.dart';
+import '../../app/app_strings.dart';
 
 /// 루트 그리기 1단계. 기준 시안: docs/design/RUNLINE_screens/06_draw_step1.png
 class RouteDrawingScreen extends StatefulWidget {
@@ -66,7 +67,7 @@ class _RouteDrawingScreenState extends State<RouteDrawingScreen> {
                   top: AppSpacing.xs,
                   right: AppSpacing.xs,
                   child: _CanvasToolButton(
-                    tooltip: '모두 지우기',
+                    tooltip: context.tr('모두 지우기'),
                     icon: RunlineIcons.trash,
                     onPressed: _drawing.hasDrawing ? _drawing.clear : null,
                   ),
@@ -76,7 +77,7 @@ class _RouteDrawingScreenState extends State<RouteDrawingScreen> {
           ),
           const SizedBox(height: 20),
           Text(
-            '또는 추천 모양 고르기',
+            context.tr('또는 추천 모양 고르기'),
             style: TextStyle(
               color: context.tokens.label,
               fontSize: 15,
@@ -110,7 +111,7 @@ class _RouteDrawingScreenState extends State<RouteDrawingScreen> {
       ),
       distanceControl: AppWheelPicker<double>(
         key: const Key('target-distance-wheel'),
-        semanticLabel: '달릴 거리',
+        semanticLabel: context.tr('달릴 거리'),
         items: _distances,
         value: _distanceKm,
         labelOf: (km) =>
@@ -133,12 +134,12 @@ class _CanvasPlaceholder extends StatelessWidget {
         RunlineIcon(RunlineIcons.pencil, size: 28, color: t.tertiary),
         const SizedBox(height: AppSpacing.xs),
         Text(
-          '여기에 손가락으로 그려주세요',
+          context.tr('여기에 손가락으로 그려주세요'),
           style: TextStyle(color: t.secondary, fontSize: 15),
         ),
         const SizedBox(height: 2),
         Text(
-          '한 번에 이어서 그리면 더 정확해요',
+          context.tr('한 번에 이어서 그리면 더 정확해요'),
           style: TextStyle(color: t.secondary, fontSize: 13),
         ),
       ],
@@ -193,15 +194,15 @@ class _ShapeAction extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final (icon, label) = switch (preset) {
-      DrawingPreset.star => (RunlineIcons.star, '별'),
-      DrawingPreset.heart => (RunlineIcons.heart, '하트'),
-      DrawingPreset.crescent => (RunlineIcons.moon, '달'),
-      DrawingPreset.circle => (RunlineIcons.circle, '원'),
-      DrawingPreset.hexagon => (RunlineIcons.hexagon, '육각형'),
-      DrawingPreset.diamond => (RunlineIcons.diamond, '다이아'),
-      DrawingPreset.lightning => (RunlineIcons.lightning, '번개'),
-      DrawingPreset.fish => (RunlineIcons.fish, '물고기'),
-      DrawingPreset.house => (RunlineIcons.house, '집'),
+      DrawingPreset.star => (RunlineIcons.star, context.tr('별')),
+      DrawingPreset.heart => (RunlineIcons.heart, context.tr('하트')),
+      DrawingPreset.crescent => (RunlineIcons.moon, context.tr('달')),
+      DrawingPreset.circle => (RunlineIcons.circle, context.tr('원')),
+      DrawingPreset.hexagon => (RunlineIcons.hexagon, context.tr('육각형')),
+      DrawingPreset.diamond => (RunlineIcons.diamond, context.tr('다이아')),
+      DrawingPreset.lightning => (RunlineIcons.lightning, context.tr('번개')),
+      DrawingPreset.fish => (RunlineIcons.fish, context.tr('물고기')),
+      DrawingPreset.house => (RunlineIcons.house, context.tr('집')),
     };
     return Semantics(
       selected: selected,
@@ -226,7 +227,9 @@ class _ShapeAction extends StatelessWidget {
             children: [
               RunlineIcon(icon, size: 22, color: selected ? t.accent : t.tint),
               const SizedBox(width: AppSpacing.xs),
-              Text(label),
+              Flexible(
+                child: FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
+              ),
             ],
           ),
         ),

@@ -6,15 +6,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:image/image.dart' as img;
+import 'package:runline/app/app_preferences.dart';
 import 'package:runline/features/club/club_settings_screen.dart';
 import 'package:runline/features/feed/widgets/feed_avatar.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:runline/features/running/history/running_history_repository.dart';
 import 'package:runline/features/running/history/running_record.dart';
 import 'package:runline/features/running/running_timer.dart';
+import 'package:runline/features/settings/gpx_export.dart';
+import 'package:runline/features/settings/local_notifications.dart';
 import 'package:runline/features/settings/settings_data.dart';
 import 'package:runline/features/settings/settings_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:timezone/data/latest_all.dart' as tz_data;
+import 'package:timezone/timezone.dart' as tz;
 import 'package:runline/shared/media/image_optimizer.dart';
 import 'package:runline/shared/media/image_picker_field.dart';
 import 'package:runline/shared/media/runline_api.dart';
@@ -29,6 +34,23 @@ class SignOutAuth extends TestRunlineAuth {
     signOuts++;
     setAccessToken(null);
   }
+}
+
+class FakeReminders implements RunningReminders {
+  bool allow = true;
+  int permissionRequests = 0;
+  final applied = <NotificationSettings>[];
+  @override
+  bool get supported => true;
+  @override
+  Future<bool> requestPermission() async {
+    permissionRequests++;
+    return allow;
+  }
+
+  @override
+  Future<void> apply(NotificationSettings settings) async =>
+      applied.add(settings);
 }
 
 RunningRecord finishedRun(String id, double km, DateTime startedAt) {
@@ -311,12 +333,25 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
 
+    await tester.pumpAndSettle(const Duration(seconds: 5));
     await tester.tap(find.text('언어'));
     await tester.pumpAndSettle();
-    expect(find.text('English'), findsOneWidget);
+    // 일본어·중국어는 빠지고 기기 설정·한국어·English만 남는다.
+    expect(find.text('日本語'), findsNothing);
+    expect(find.text('简体中文'), findsNothing);
+    expect(
+      tester.getSemantics(find.byKey(const ValueKey('language-system'))),
+      isSemantics(isSelected: true),
+    );
     await tester.tap(find.byKey(const ValueKey('language-en')));
-    await tester.pump();
-    expect(find.text('준비 중이에요'), findsWidgets);
+    await tester.pumpAndSettle();
+    expect(AppPreferences.language.value, AppLanguage.en);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString(AppPreferences.languageKey), 'en');
+    expect(
+      tester.getSemantics(find.byKey(const ValueKey('language-en'))),
+      isSemantics(isSelected: true),
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -330,10 +365,23 @@ void main() {
     Switch toggle(String key) => tester.widget<Switch>(
       find.descendant(of: find.byKey(Key(key)), matching: find.byType(Switch)),
     );
-    expect(toggle('notification-social').value, isFalse);
+    // 클럽·좋아요 알림은 서버 푸시가 필요해 준비 중이다.
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('notification-social')),
+        matching: find.byType(Switch),
+      ),
+      findsNothing,
+    );
+    await tester.ensureVisible(find.byKey(const Key('notification-social')));
     await tester.tap(find.byKey(const Key('notification-social')));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    expect(find.text('준비 중이에요'), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+    await tester.ensureVisible(find.byKey(const ValueKey('remind-오전 6:30')));
     await tester.tap(find.byKey(const ValueKey('remind-오전 6:30')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('notification-all')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('notification-all')));
     await tester.pumpAndSettle();
@@ -343,7 +391,6 @@ void main() {
 
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool('notification_all'), isFalse);
-    expect(prefs.getBool('notification_social'), isTrue);
     expect(prefs.getString('notification_remindTime'), '오전 6:30');
 
     await tester.pageBack();
@@ -351,8 +398,152 @@ void main() {
     expect(find.text('꺼짐'), findsOneWidget);
     final saved = await NotificationSettingsStore.load();
     expect(saved.all, isFalse);
-    expect(saved.social, isTrue);
     expect(saved.remindTime, '오전 6:30');
+  });
+
+  testWidgets('reminder switches ask permission and schedule phone alerts', (
+    tester,
+  ) async {
+    final reminders = FakeReminders()..allow = false;
+    await tester.pumpWidget(
+      MaterialApp(home: NotificationSettingsScreen(reminders: reminders)),
+    );
+    await tester.pumpAndSettle();
+    // 전체를 껐다 켜면 권한을 묻고, 거절하면 휴대폰 설정 안내를 띄운다.
+    await tester.tap(find.byKey(const Key('notification-all')));
+    await tester.pumpAndSettle();
+    expect(reminders.permissionRequests, 0);
+    expect(reminders.applied.last.all, isFalse);
+    await tester.tap(find.byKey(const Key('notification-all')));
+    await tester.pump();
+    await tester.pump();
+    expect(reminders.permissionRequests, 1);
+    expect(find.text('휴대폰 설정에서 RUNLINE 알림을 허용해 주세요.'), findsOneWidget);
+    expect(reminders.applied.last.all, isTrue);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+
+    // 시간을 바꾸면 그 시간으로 다시 예약한다 (이미 켜져 있으니 다시 묻지 않음).
+    reminders.allow = true;
+    await tester.tap(find.byKey(const ValueKey('remind-오후 9:00')));
+    await tester.pumpAndSettle();
+    expect(reminders.permissionRequests, 1);
+    expect(reminders.applied.last.remindTime, '오후 9:00');
+    expect(reminders.applied.last.remind, isTrue);
+    expect(reminders.applied.last.report, isTrue);
+  });
+
+  test('reminder times land on the next matching slot', () {
+    tz_data.initializeTimeZones();
+    final seoul = tz.getLocation('Asia/Seoul');
+    // 2026-12-05은 토요일.
+    final now = tz.TZDateTime(seoul, 2026, 12, 5, 20, 0);
+    expect(
+      LocalRunningReminders.nextTime(now, hour: 21, minute: 0),
+      tz.TZDateTime(seoul, 2026, 12, 5, 21, 0),
+    );
+    expect(
+      LocalRunningReminders.nextTime(now, hour: 6, minute: 30),
+      tz.TZDateTime(seoul, 2026, 12, 6, 6, 30),
+    );
+    expect(
+      LocalRunningReminders.nextTime(
+        now,
+        hour: 9,
+        minute: 0,
+        weekday: DateTime.monday,
+      ),
+      tz.TZDateTime(seoul, 2026, 12, 7, 9, 0),
+    );
+    expect(
+      NotificationSettings.remindClock.keys,
+      NotificationSettings.remindTimes,
+    );
+  });
+
+  test('GPX keeps pause gaps as separate track segments', () {
+    final json = historyFixture(status: RunningStatus.finished).toJson();
+    Map<String, Object> p(double lon, String time) => {
+      'latitude': 37.5,
+      'longitude': lon,
+      'accuracy': 3,
+      'timestamp': time,
+    };
+    json['points'] = [
+      p(126.9, '2026-12-05T10:00:00.000Z'),
+      p(126.9001, '2026-12-05T10:00:10.000Z'),
+      p(126.9002, '2026-12-05T10:05:00.000Z'),
+    ];
+    json['segmentStarts'] = [0, 2];
+    final record = RunningRecord.fromJson(json);
+    final gpx = gpxFor(record, name: 'A & B');
+    expect('<trkseg>'.allMatches(gpx), hasLength(2));
+    expect('<trkpt '.allMatches(gpx), hasLength(3));
+    expect(gpx, contains('<name>A &amp; B</name>'));
+    expect(gpx, contains('lat="37.5000000" lon="126.9002000"'));
+    expect(gpx, contains('<time>2026-12-05T10:05:00.000Z</time>'));
+    final same = DateTime(2026, 12, 5, 7);
+    final twins = gpxFilesFor([
+      finishedRun('aaaaaa1', 3, same),
+      finishedRun('bbbbbb2', 3, same),
+    ]);
+    expect(twins[0].name, isNot(twins[1].name));
+    expect(twins[0].name, endsWith('.gpx'));
+  });
+
+  testWidgets('GPX export picks records and hands files to the share sheet', (
+    tester,
+  ) async {
+    final shared = <List<GpxFile>>[];
+    final noGps = RunningRecord.fromJson(
+      historyFixture(status: RunningStatus.finished).toJson()
+        ..['id'] = 'no-gps'
+        ..['points'] = []
+        ..['segmentStarts'] = [],
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GpxExportScreen(
+          records: Future.value([
+            finishedRun('a', 5, DateTime(2026, 12, 1, 7)),
+            finishedRun('b', 3, DateTime(2026, 12, 3, 7)),
+            noGps,
+          ]),
+          share: (files) async {
+            shared.add(files);
+            return true;
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('gpx-record-no-gps')), findsNothing);
+    expect(
+      tester
+          .widget<FilledButton>(find.byKey(const Key('gpx-export')))
+          .onPressed,
+      isNull,
+    );
+    await tester.tap(find.byKey(const ValueKey('gpx-record-b')));
+    await tester.pump();
+    await tester.tap(find.text('1개 기록 GPX로 내보내기'));
+    await tester.pumpAndSettle();
+    expect(shared.single.single.name, 'runline-20261203-0700.gpx');
+    expect(shared.single.single.content, contains('<trkpt'));
+    await tester.tap(find.byKey(const Key('gpx-select-all')));
+    await tester.pump();
+    await tester.tap(find.text('2개 기록 GPX로 내보내기'));
+    await tester.pumpAndSettle();
+    expect(shared.last, hasLength(2));
+  });
+
+  testWidgets('GPX export shows an empty state without GPS records', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(home: GpxExportScreen(records: Future.value(const []))),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('gpx-empty')), findsOneWidget);
   });
 
   testWidgets(

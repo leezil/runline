@@ -8,6 +8,7 @@ import '../../app/runline_tokens.dart';
 import '../../shared/widgets/runline_icon.dart';
 import 'runline_auth.dart';
 import 'web_test_login.dart';
+import '../../app/app_strings.dart';
 
 /// 카카오 로그인 바텀시트를 띄우고, 로그인에 성공하면 true.
 /// 기준 시안: docs/design/RUNLINE_screens/01_login_kakao.png (jsx LoginSheet 인트로)
@@ -60,7 +61,7 @@ class _LoginSheetState extends State<LoginSheet> {
       if (mounted) Navigator.of(context).pop(true);
     } catch (_) {
       if (mounted) {
-        setState(() => _error = '로그인에 실패했습니다. 서버 설정과 네트워크를 확인하고 다시 시도해주세요.');
+        setState(() => _error = context.tr('로그인에 실패했습니다. 서버 설정과 네트워크를 확인하고 다시 시도해주세요.'));
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -96,7 +97,7 @@ class _LoginSheetState extends State<LoginSheet> {
               child: Transform.translate(
                 offset: const Offset(12, 0),
                 child: IconButton(
-                  tooltip: '닫기',
+                  tooltip: context.tr('닫기'),
                   onPressed: _loading ? null : () => Navigator.of(context).pop(false),
                   style: IconButton.styleFrom(
                     fixedSize: const Size.square(44),
@@ -132,7 +133,7 @@ class _LoginSheetState extends State<LoginSheet> {
             ),
             const SizedBox(height: AppSpacing.md),
             Text(
-              '카카오로 3초 만에\nRUNLINE 시작하기',
+              context.tr('카카오로 3초 만에\nRUNLINE 시작하기'),
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: t.label,
@@ -143,14 +144,14 @@ class _LoginSheetState extends State<LoginSheet> {
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(
-              '로그인하면 달린 기록이 자동으로 저장돼요',
+              context.tr('로그인하면 달린 기록이 자동으로 저장돼요'),
               textAlign: TextAlign.center,
               style: TextStyle(color: t.secondary, fontSize: 15),
             ),
             if (_webLoginUnavailable) ...[
               const SizedBox(height: AppSpacing.sm),
               Text(
-                '웹 로그인은 테스트 빌드에서만 사용할 수 있습니다.',
+                context.tr('웹 로그인은 테스트 빌드에서만 사용할 수 있습니다.'),
                 textAlign: TextAlign.center,
                 style: TextStyle(color: t.secondary, fontSize: 13),
               ),
@@ -188,7 +189,7 @@ class _LoginSheetState extends State<LoginSheet> {
                     else
                       const RunlineIcon(RunlineIcons.kakaoBubble, size: 20, fill: true, color: Colors.black),
                     const SizedBox(width: AppSpacing.xs),
-                    Text(_loading ? '카카오 계정 확인 중…' : '카카오로 로그인'),
+                    Text(_loading ? context.tr('카카오 계정 확인 중…') : context.tr('카카오로 로그인')),
                   ],
                 ),
               ),
@@ -197,7 +198,7 @@ class _LoginSheetState extends State<LoginSheet> {
             _TermsNotice(onTapTerms: () => setState(() => _termsNotice = true)),
             if (_termsNotice) ...[
               const SizedBox(height: AppSpacing.xxs),
-              Text('준비 중이에요', style: TextStyle(color: t.tint, fontSize: 12, fontWeight: FontWeight.w600)),
+              Text(context.tr('준비 중이에요'), style: TextStyle(color: t.tint, fontSize: 12, fontWeight: FontWeight.w600)),
             ],
           ],
         ),
@@ -224,11 +225,11 @@ class _TermsNotice extends StatelessWidget {
     return Wrap(
       alignment: WrapAlignment.center,
       children: [
-        Text('계속하면 ', style: base),
-        link('이용약관'),
-        Text('과 ', style: base),
-        link('개인정보 처리방침'),
-        Text('에 동의하게 돼요', style: base),
+        Text(context.tr('계속하면 '), style: base),
+        link(context.tr('이용약관')),
+        Text(context.tr('과 '), style: base),
+        link(context.tr('개인정보 처리방침')),
+        Text(context.tr('에 동의하게 돼요'), style: base),
       ],
     );
   }

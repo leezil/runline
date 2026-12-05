@@ -9,6 +9,7 @@ import '../running/history/running_history_repository.dart';
 import '../running/history/running_record.dart';
 import '../running/history/running_record_detail_screen.dart';
 import '../running/running_measurement.dart';
+import '../../app/app_strings.dart';
 
 class ActivityScreen extends StatefulWidget {
   const ActivityScreen({super.key});
@@ -77,11 +78,17 @@ class _ActivityScreenState extends State<ActivityScreen> {
       _periodEnd.day - 1,
     );
     return switch (_period) {
-      _ActivityPeriod.week =>
-        '${_periodStart.month}월 ${_periodStart.day}일 - ${lastDay.month}월 ${lastDay.day}일',
-      _ActivityPeriod.month =>
-        '${_referenceDate.year}년 ${_referenceDate.month}월',
-      _ActivityPeriod.year => '${_referenceDate.year}년',
+      _ActivityPeriod.week => context.tr('{0}월 {1}일 - {2}월 {3}일', {
+        '0': _periodStart.month,
+        '1': _periodStart.day,
+        '2': lastDay.month,
+        '3': lastDay.day,
+      }),
+      _ActivityPeriod.month => context.tr('{0}년 {1}월', {
+        '0': _referenceDate.year,
+        '1': _referenceDate.month,
+      }),
+      _ActivityPeriod.year => context.tr('{0}년', {'0': _referenceDate.year}),
     };
   }
 
@@ -115,7 +122,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
           return Center(
             child: TextButton(
               onPressed: _refreshRecords,
-              child: const Text('기록을 불러오지 못했어요. 다시 시도'),
+              child: Text(context.tr('기록을 불러오지 못했어요. 다시 시도')),
             ),
           );
         }
@@ -142,9 +149,9 @@ class _ActivityScreenState extends State<ActivityScreen> {
       );
     }
     final periodName = switch (_period) {
-      _ActivityPeriod.week => '이번 주',
-      _ActivityPeriod.month => '이번 달',
-      _ActivityPeriod.year => '올해',
+      _ActivityPeriod.week => context.tr('이번 주'),
+      _ActivityPeriod.month => context.tr('이번 달'),
+      _ActivityPeriod.year => context.tr('올해'),
     };
     return Center(
       child: ConstrainedBox(
@@ -159,7 +166,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
           ),
           children: [
             Text(
-              '활동',
+              context.tr('활동'),
               style: TextStyle(
                 color: t.label,
                 fontSize: 34,
@@ -172,9 +179,9 @@ class _ActivityScreenState extends State<ActivityScreen> {
               segments: _ActivityPeriod.values,
               value: _period,
               labelOf: (period) => switch (period) {
-                _ActivityPeriod.week => '주',
-                _ActivityPeriod.month => '월',
-                _ActivityPeriod.year => '년',
+                _ActivityPeriod.week => context.tr('주'),
+                _ActivityPeriod.month => context.tr('월|month'),
+                _ActivityPeriod.year => context.tr('년'),
               },
               onChanged: (period) => setState(() => _period = period),
             ),
@@ -183,7 +190,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
               children: [
                 IconButton(
                   onPressed: () => _movePeriod(-1),
-                  tooltip: '이전 기간',
+                  tooltip: context.tr('이전 기간'),
                   icon: RunlineIcon(
                     RunlineIcons.chevronLeft,
                     size: 20,
@@ -203,7 +210,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                 ),
                 IconButton(
                   onPressed: () => _movePeriod(1),
-                  tooltip: '다음 기간',
+                  tooltip: context.tr('다음 기간'),
                   icon: RunlineIcon(
                     RunlineIcons.chevronRight,
                     size: 20,
@@ -222,8 +229,8 @@ class _ActivityScreenState extends State<ActivityScreen> {
                 padding: const EdgeInsets.only(top: AppSpacing.lg),
                 child: AppEmptyState(
                   icon: Icons.bar_chart_rounded,
-                  title: '$periodName 기록이 없어요',
-                  body: '첫 러닝을 마치면 거리와 페이스가 여기에 쌓여요',
+                  title: context.tr('{0} 기록이 없어요', {'0': periodName}),
+                  body: context.tr('첫 러닝을 마치면 거리와 페이스가 여기에 쌓여요'),
                 ),
               )
             else ...[
@@ -239,7 +246,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            '러닝 달력',
+                            context.tr('러닝 달력'),
                             style: TextStyle(
                               color: t.label,
                               fontSize: 17,
@@ -248,7 +255,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                           ),
                         ),
                         Text(
-                          '${dailyMeters.length}일 달렸어요',
+                          context.tr('{0}일 달렸어요', {'0': dailyMeters.length}),
                           style: TextStyle(color: t.secondary, fontSize: 13),
                         ),
                       ],
@@ -269,7 +276,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                   bottom: AppSpacing.xs,
                 ),
                 child: Text(
-                  '러닝 기록',
+                  context.tr('러닝 기록'),
                   style: TextStyle(
                     color: t.label,
                     fontSize: 17,
@@ -380,7 +387,10 @@ class _SummaryCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('총 거리', style: TextStyle(color: t.secondary, fontSize: 13)),
+          Text(
+            context.tr('총 거리'),
+            style: TextStyle(color: t.secondary, fontSize: 13),
+          ),
           const SizedBox(height: 4),
           Text.rich(
             TextSpan(
@@ -405,9 +415,12 @@ class _SummaryCard extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
           Row(
             children: [
-              item('러닝', '${stats.runs}회'),
-              item('평균 페이스', stats.pace),
-              item('총 시간', stats.clock),
+              item(
+                context.tr('러닝|runs'),
+                context.tr('{0}회', {'0': stats.runs}),
+              ),
+              item(context.tr('평균 페이스'), stats.pace),
+              item(context.tr('총 시간'), stats.clock),
             ],
           ),
         ],
@@ -442,7 +455,7 @@ class _RecordRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    record.route?.name ?? '자유 러닝',
+                    record.route?.name ?? context.tr('자유 러닝'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -452,7 +465,11 @@ class _RecordRow extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    '${date.month}월 ${date.day}일 · ${(record.distanceMeters / 1000).toStringAsFixed(2)}km',
+                    context.tr('{0}월 {1}일 · {2}km', {
+                      '0': date.month,
+                      '1': date.day,
+                      '2': (record.distanceMeters / 1000).toStringAsFixed(2),
+                    }),
                     style: TextStyle(color: t.secondary, fontSize: 13),
                   ),
                 ],
@@ -544,7 +561,15 @@ class _WeekCalendar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final firstDay = referenceDate.day - referenceDate.weekday + 1;
-    const labels = ['월', '화', '수', '목', '금', '토', '일'];
+    final labels = [
+      context.tr('월'),
+      context.tr('화'),
+      context.tr('수'),
+      context.tr('목'),
+      context.tr('금'),
+      context.tr('토'),
+      context.tr('일'),
+    ];
     return Row(
       children: List.generate(7, (index) {
         final date = DateTime(
@@ -590,15 +615,15 @@ class _MonthCalendar extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     children: [
       // 시안: 월요일부터
-      const Row(
+      Row(
         children: [
-          _WeekdayLabel('월'),
-          _WeekdayLabel('화'),
-          _WeekdayLabel('수'),
-          _WeekdayLabel('목'),
-          _WeekdayLabel('금'),
-          _WeekdayLabel('토'),
-          _WeekdayLabel('일'),
+          _WeekdayLabel(context.tr('월')),
+          _WeekdayLabel(context.tr('화')),
+          _WeekdayLabel(context.tr('수')),
+          _WeekdayLabel(context.tr('목')),
+          _WeekdayLabel(context.tr('금')),
+          _WeekdayLabel(context.tr('토')),
+          _WeekdayLabel(context.tr('일')),
         ],
       ),
       const SizedBox(height: 6),
@@ -628,7 +653,7 @@ class _YearCalendar extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          '${index + 1}월',
+          context.tr('{0}월', {'0': index + 1}),
           style: TextStyle(color: context.tokens.secondary, fontSize: 11),
         ),
         const SizedBox(height: AppSpacing.xxs),
@@ -775,8 +800,8 @@ class _CalendarLegend extends StatelessWidget {
     return Wrap(
       spacing: AppSpacing.sm,
       children: [
-        _LegendItem(color: t.softStrong, label: '5km 미만'),
-        _LegendItem(color: t.accent, label: '5km 이상'),
+        _LegendItem(color: t.softStrong, label: context.tr('5km 미만')),
+        _LegendItem(color: t.accent, label: context.tr('5km 이상')),
       ],
     );
   }

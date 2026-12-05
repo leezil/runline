@@ -1,24 +1,46 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'app/app_preferences.dart';
+import 'app/app_strings.dart';
 import 'app/app_theme.dart';
 import 'app/kakao_map_bootstrap.dart';
 import 'features/navigation/main_shell.dart';
+import 'features/settings/local_notifications.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await KakaoMapBootstrap.initialize();
+  await AppPreferences.load();
   runApp(const RunlineApp());
+  // 저장해 둔 알림 설정대로 폰 알림 예약을 다시 맞춘다 (화면을 막지 않음).
+  LocalRunningReminders.instance.restore();
 }
 
 class RunlineApp extends StatelessWidget {
   const RunlineApp({super.key});
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'Runline',
-    debugShowCheckedModeBanner: false,
-    theme: AppTheme.light,
-    home: const MainShell(),
+  Widget build(BuildContext context) => ValueListenableBuilder<AppLanguage>(
+    valueListenable: AppPreferences.language,
+    builder: (context, _, _) => MaterialApp(
+      title: 'Runline',
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.light,
+      locale: AppPreferences.locale,
+      supportedLocales: AppStrings.supportedLocales,
+      localizationsDelegates: const [
+        AppStrings.delegate,
+        // material.dart와 같은 이유(material_ui 이전 예정)로 deprecated 표시만 붙은 것.
+        // ignore: deprecated_member_use
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        // ignore: deprecated_member_use
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      localeListResolutionCallback: (device, _) => AppStrings.resolve(device),
+      home: const MainShell(),
+    ),
   );
 }
 

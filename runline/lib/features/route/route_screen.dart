@@ -10,6 +10,7 @@ import '../../shared/widgets/runline_icon.dart';
 import '../running/history/running_history_repository.dart';
 import '../running/history/running_record.dart';
 import '../running/running_goal.dart';
+import '../../app/app_strings.dart';
 
 /// 내 루트 탭. 기준 시안: docs/design/RUNLINE_screens/13_routes.png
 ///
@@ -25,8 +26,9 @@ enum _RouteSort {
   latest('최신순'),
   distance('거리순');
 
-  const _RouteSort(this.label);
-  final String label;
+  const _RouteSort(this._label);
+  final String _label;
+  String get label => tr(_label);
 }
 
 class _RouteScreenState extends State<RouteScreen> {
@@ -104,8 +106,8 @@ class _RouteScreenState extends State<RouteScreen> {
                         padding: const EdgeInsets.all(AppSpacing.lg),
                         child: AppEmptyState(
                           icon: Icons.map_outlined,
-                          title: '아직 달린 루트가 없어요',
-                          body: '러닝을 마치면 달린 길이 여기에 모여요',
+                          title: context.tr('아직 달린 루트가 없어요'),
+                          body: context.tr('러닝을 마치면 달린 길이 여기에 모여요'),
                         ),
                       ),
                     )
@@ -114,7 +116,9 @@ class _RouteScreenState extends State<RouteScreen> {
                       child: Padding(
                         padding: const EdgeInsets.all(AppSpacing.xl),
                         child: Text(
-                          '"${_query.text.trim()}"에 맞는 루트가 없어요',
+                          context.tr('"{0}"에 맞는 루트가 없어요', {
+                            '0': _query.text.trim(),
+                          }),
                           textAlign: TextAlign.center,
                           style: TextStyle(color: t.secondary, fontSize: 15),
                         ),
@@ -150,7 +154,7 @@ class _RouteScreenState extends State<RouteScreen> {
           children: [
             Expanded(
               child: Text(
-                '내 루트',
+                context.tr('내 루트'),
                 style: TextStyle(
                   color: t.label,
                   fontSize: 34,
@@ -169,7 +173,7 @@ class _RouteScreenState extends State<RouteScreen> {
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              child: const Text('비교'),
+              child: Text(context.tr('비교')),
             ),
           ],
         ),
@@ -181,7 +185,7 @@ class _RouteScreenState extends State<RouteScreen> {
             textInputAction: TextInputAction.search,
             style: TextStyle(color: t.label, fontSize: 17),
             decoration: InputDecoration(
-              hintText: '이름으로 검색',
+              hintText: context.tr('이름으로 검색'),
               hintStyle: TextStyle(color: t.secondary, fontSize: 17),
               prefixIcon: Padding(
                 padding: const EdgeInsets.only(left: 12, right: 6),
@@ -217,11 +221,15 @@ class _RouteScreenState extends State<RouteScreen> {
           child: Row(
             children: [
               _FilterChip(
-                label: '저장됨',
+                label: context.tr('저장됨'),
                 leading: RunlineIcons.bookmark,
                 onTap: () => showComingSoon(context),
               ),
-              for (final label in const ['종류', '거리', '기간']) ...[
+              for (final label in [
+                context.tr('종류'),
+                context.tr('거리'),
+                context.tr('기간'),
+              ]) ...[
                 const SizedBox(width: AppSpacing.xs),
                 _FilterChip(
                   label: label,
@@ -256,7 +264,7 @@ class _RouteScreenState extends State<RouteScreen> {
             Expanded(
               child: Text.rich(
                 TextSpan(
-                  text: '${records.length}개',
+                  text: context.tr('{0}개', {'0': records.length}),
                   style: TextStyle(
                     color: t.label,
                     fontSize: 15,
@@ -264,7 +272,9 @@ class _RouteScreenState extends State<RouteScreen> {
                   ),
                   children: [
                     TextSpan(
-                      text: ' · 총 ${km.toStringAsFixed(1)}km',
+                      text: context.tr(' · 총 {0}km', {
+                        '0': km.toStringAsFixed(1),
+                      }),
                       style: TextStyle(
                         color: t.secondary,
                         fontWeight: FontWeight.w400,
@@ -335,7 +345,9 @@ class _RouteScreenState extends State<RouteScreen> {
                 children: [
                   Expanded(
                     child: Text(
-                      year == thisYear ? '$month월' : '$year년 $month월',
+                      year == thisYear
+                          ? context.tr('{0}월', {'0': month})
+                          : context.tr('{0}년 {1}월', {'0': year, '1': month}),
                       style: TextStyle(
                         color: t.label,
                         fontSize: 15,
@@ -344,7 +356,16 @@ class _RouteScreenState extends State<RouteScreen> {
                     ),
                   ),
                   Text(
-                    '${items.length}회 · ${(items.fold<double>(0, (s, r) => s + r.distanceMeters) / 1000).toStringAsFixed(1)}km',
+                    context.tr('{0}회 · {1}km', {
+                      '0': items.length,
+                      '1':
+                          (items.fold<double>(
+                                    0,
+                                    (s, r) => s + r.distanceMeters,
+                                  ) /
+                                  1000)
+                              .toStringAsFixed(1),
+                    }),
                     style: TextStyle(
                       color: t.secondary,
                       fontSize: 15,
@@ -398,23 +419,26 @@ class _RouteScreenState extends State<RouteScreen> {
 String recordTitle(RunningRecord record) =>
     record.route?.name ??
     switch (record.goal) {
-      DistanceGoal(:final distanceKm) =>
-        '목표 ${distanceKm.toStringAsFixed(distanceKm % 1 == 0 ? 0 : 1)}km 러닝',
-      DurationGoal(:final duration) => '목표 ${duration.inMinutes}분 러닝',
-      null => '자유 러닝',
+      DistanceGoal(:final distanceKm) => tr('목표 {0}km 러닝', {
+        '0': distanceKm.toStringAsFixed(distanceKm % 1 == 0 ? 0 : 1),
+      }),
+      DurationGoal(:final duration) => tr('목표 {0}분 러닝', {
+        '0': duration.inMinutes,
+      }),
+      null => tr('자유 러닝'),
     };
 
 String _recordKind(RunningRecord record) => record.route != null
-    ? '그림 러닝'
+    ? tr('그림 러닝')
     : record.goal != null
-    ? '목표 러닝'
-    : '자유 러닝';
+    ? tr('목표 러닝')
+    : tr('자유 러닝');
 
 String _date(RunningRecord record) {
   final date = record.startedAt.toLocal();
   return date.year == DateTime.now().year
-      ? '${date.month}월 ${date.day}일'
-      : '${date.year}년 ${date.month}월 ${date.day}일';
+      ? tr('{0}월 {1}일', {'0': date.month, '1': date.day})
+      : tr('{0}년 {1}월 {2}일', {'0': date.year, '1': date.month, '2': date.day});
 }
 
 String _duration(Duration duration) {
@@ -469,7 +493,7 @@ class _Thumbnail extends StatelessWidget {
                   borderRadius: BorderRadius.circular(AppRadius.pill),
                 ),
                 child: Text(
-                  '그림',
+                  context.tr('그림'),
                   style: TextStyle(
                     color: t.ink,
                     fontSize: 11,
@@ -704,8 +728,8 @@ class _ViewToggle extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          option(false, RunlineIcons.list, '목록으로 보기'),
-          option(true, RunlineIcons.grid, '격자로 보기'),
+          option(false, RunlineIcons.list, context.tr('목록으로 보기')),
+          option(true, RunlineIcons.grid, context.tr('격자로 보기')),
         ],
       ),
     );
@@ -779,7 +803,7 @@ class RouteDetailSheet extends StatelessWidget {
                 ),
               ),
               IconButton(
-                tooltip: '닫기',
+                tooltip: context.tr('닫기'),
                 onPressed: () => Navigator.of(context).pop(),
                 style: IconButton.styleFrom(
                   backgroundColor: t.fill,
@@ -800,7 +824,7 @@ class RouteDetailSheet extends StatelessWidget {
           SizedBox(
             height: 200,
             child: Semantics(
-              label: '${recordTitle(record)} 경로',
+              label: context.tr('{0} 경로', {'0': recordTitle(record)}),
               child: _Thumbnail(
                 record: record,
                 radius: AppRadius.card,
@@ -819,14 +843,20 @@ class RouteDetailSheet extends StatelessWidget {
               child: Row(
                 children: [
                   _DetailStat(
-                    label: '거리',
+                    label: context.tr('거리'),
                     value:
                         '${(record.distanceMeters / 1000).toStringAsFixed(1)}km',
                   ),
                   VerticalDivider(width: 1, color: t.separator),
-                  _DetailStat(label: '시간', value: _duration(record.activeTime)),
+                  _DetailStat(
+                    label: context.tr('시간'),
+                    value: _duration(record.activeTime),
+                  ),
                   VerticalDivider(width: 1, color: t.separator),
-                  _DetailStat(label: '평균 페이스', value: record.averagePace),
+                  _DetailStat(
+                    label: context.tr('평균 페이스'),
+                    value: record.averagePace,
+                  ),
                 ],
               ),
             ),
@@ -835,16 +865,16 @@ class RouteDetailSheet extends StatelessWidget {
           // TODO: 기능 연결 필요 (시안 14_route_detail) - 이 루트로 다시 달리기
           FilledButton(
             onPressed: () => showComingSoon(context),
-            child: const Text('이 루트로 다시 달리기'),
+            child: Text(context.tr('이 루트로 다시 달리기')),
           ),
           const SizedBox(height: AppSpacing.xs),
           // TODO: 기능 연결 필요 (시안 14_route_detail) - 저장·기록 비교·공유
           Row(
             children: [
               for (final (index, (icon, label)) in [
-                (RunlineIcons.bookmark, '저장'),
-                (RunlineIcons.chart, '기록 비교'),
-                (RunlineIcons.share, '공유'),
+                (RunlineIcons.bookmark, context.tr('저장')),
+                (RunlineIcons.chart, context.tr('기록 비교')),
+                (RunlineIcons.share, context.tr('공유')),
               ].indexed) ...[
                 if (index > 0) const SizedBox(width: AppSpacing.xs),
                 Expanded(

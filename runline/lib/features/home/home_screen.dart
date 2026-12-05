@@ -15,6 +15,7 @@ import '../running/history/running_record_detail_screen.dart';
 import '../running/history/running_history_repository.dart';
 import 'running_goal_dialog.dart';
 import 'weekly_goal.dart';
+import '../../app/app_strings.dart';
 
 /// 홈. 기준 시안: docs/design/RUNLINE_screens/03_home.png
 class HomeScreen extends StatefulWidget {
@@ -64,15 +65,16 @@ class _HomeScreenState extends State<HomeScreen> {
     if (goal == null || !context.mounted) return;
     setState(() => _goal = goal);
     final messenger = ScaffoldMessenger.maybeOf(context);
+    final saved = context.tr('주 {0}회 · {1}km로 저장했어요', {
+      '0': goal.days,
+      '1': goal.km,
+    });
+    final failed = context.tr('목표를 폰에 저장하지 못했어요. 다시 시도해주세요.');
     try {
       await WeeklyGoalStore.save(goal);
-      messenger?.showSnackBar(
-        SnackBar(content: Text('주 ${goal.days}회 · ${goal.km}km로 저장했어요')),
-      );
+      messenger?.showSnackBar(SnackBar(content: Text(saved)));
     } catch (_) {
-      messenger?.showSnackBar(
-        const SnackBar(content: Text('목표를 폰에 저장하지 못했어요. 다시 시도해주세요.')),
-      );
+      messenger?.showSnackBar(SnackBar(content: Text(failed)));
     }
   }
 
@@ -182,7 +184,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       const SizedBox(height: AppSpacing.lg),
                       Text(
-                        '오늘은 어떤 길을\n달릴까요?',
+                        context.tr('오늘은 어떤 길을\n달릴까요?'),
                         style: TextStyle(
                           color: t.label,
                           fontSize: 28,
@@ -195,10 +197,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       FutureBuilder<double>(
                         future: _weeklyDistance,
                         builder: (context, snapshot) => switch (snapshot) {
-                          AsyncSnapshot(hasError: true) =>
-                            const _WeeklyGoalMessage(
-                              message: '러닝 기록을 불러오지 못했습니다.',
-                            ),
+                          AsyncSnapshot(hasError: true) => _WeeklyGoalMessage(
+                            message: context.tr('러닝 기록을 불러오지 못했습니다.'),
+                          ),
                           AsyncSnapshot(:final double data) when data > 0 =>
                             _WeeklyGoalProgress(
                               distanceKm: data,
@@ -268,7 +269,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           Expanded(
                             child: _HomeAction(
                               icon: RunlineIcons.pencil,
-                              label: '루트 그리기',
+                              label: context.tr('루트 그리기'),
                               onPressed: () => _openRouteDrawing(context),
                             ),
                           ),
@@ -276,7 +277,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           Expanded(
                             child: _HomeAction(
                               icon: RunlineIcons.flag,
-                              label: '오늘 목표',
+                              label: context.tr('오늘 목표'),
                               onPressed: () => _setGoal(context),
                             ),
                           ),
@@ -323,7 +324,7 @@ class _HomeHeader extends StatelessWidget {
           Expanded(
             child: Semantics(
               button: true,
-              label: signedIn ? '프로필 및 설정' : '로그인하기',
+              label: signedIn ? context.tr('프로필 및 설정') : context.tr('로그인하기'),
               excludeSemantics: true,
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
@@ -344,7 +345,7 @@ class _HomeHeader extends StatelessWidget {
                       child: signedIn
                           // TODO: 기능 연결 필요 (시안 03_home) - 닉네임 표시. 홈에는 프로필 데이터가 없음
                           ? Text(
-                              '오늘도 좋은 하루예요',
+                              context.tr('오늘도 좋은 하루예요'),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: titleStyle,
@@ -355,7 +356,10 @@ class _HomeHeader extends StatelessWidget {
                               children: [
                                 Row(
                                   children: [
-                                    Text('로그인하기', style: titleStyle),
+                                    Text(
+                                      context.tr('로그인하기'),
+                                      style: titleStyle,
+                                    ),
                                     const SizedBox(width: 2),
                                     RunlineIcon(
                                       RunlineIcons.chevronRight,
@@ -366,7 +370,7 @@ class _HomeHeader extends StatelessWidget {
                                   ],
                                 ),
                                 Text(
-                                  '로그인하면 기록이 안전하게 저장돼요',
+                                  context.tr('로그인하면 기록이 안전하게 저장돼요'),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
@@ -384,7 +388,7 @@ class _HomeHeader extends StatelessWidget {
           ),
           const SizedBox(width: AppSpacing.sm),
           IconButton(
-            tooltip: '설정',
+            tooltip: context.tr('설정'),
             onPressed: onOpenSettings,
             style: IconButton.styleFrom(
               backgroundColor: t.grouped,
@@ -429,8 +433,11 @@ class _WeeklyGoalProgress extends StatelessWidget {
     const tabular = [FontFeature.tabularFigures()];
     return _GoalSurface(
       onTap: onTap,
-      semanticsLabel:
-          '이번 주 목표 $goalKm km 중 ${distanceKm.toStringAsFixed(1)} km, $percent% 달성',
+      semanticsLabel: context.tr('이번 주 목표 {0} km 중 {1} km, {2}% 달성', {
+        '0': goalKm,
+        '1': distanceKm.toStringAsFixed(1),
+        '2': percent,
+      }),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -438,7 +445,9 @@ class _WeeklyGoalProgress extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  days == null ? '이번 주 목표' : '이번 주 목표 · 주 $days회',
+                  days == null
+                      ? context.tr('이번 주 목표')
+                      : context.tr('이번 주 목표 · 주 {0}회', {'0': days}),
                   style: TextStyle(color: t.secondary, fontSize: 13),
                 ),
               ),
@@ -502,7 +511,7 @@ class _HistoryLink extends StatelessWidget {
     final t = context.tokens;
     return Semantics(
       button: true,
-      label: '러닝 기록',
+      label: context.tr('러닝 기록'),
       excludeSemantics: true,
       child: InkWell(
         key: const Key('home-running-history'),
@@ -514,7 +523,7 @@ class _HistoryLink extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                '기록',
+                context.tr('기록|history'),
                 style: TextStyle(
                   color: t.secondary,
                   fontSize: 13,
@@ -568,7 +577,7 @@ class _WeeklyGoalEmpty extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '이번 주 목표를 정해볼까요?',
+                  context.tr('이번 주 목표를 정해볼까요?'),
                   style: TextStyle(
                     color: t.label,
                     fontSize: 17,
@@ -577,7 +586,7 @@ class _WeeklyGoalEmpty extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '목표가 있으면 꾸준히 달리기 쉬워요',
+                  context.tr('목표가 있으면 꾸준히 달리기 쉬워요'),
                   style: TextStyle(color: t.secondary, fontSize: 13),
                 ),
               ],
@@ -624,7 +633,7 @@ class _WeeklyGoalSkeleton extends StatelessWidget {
       ),
     );
     return _GoalSurface(
-      semanticsLabel: '러닝 기록을 불러오는 중입니다.',
+      semanticsLabel: context.tr('러닝 기록을 불러오는 중입니다.'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -696,7 +705,7 @@ class _RecentRouteCard extends StatelessWidget {
           Expanded(
             child: Semantics(
               button: true,
-              label: '최근 루트: ${route.name}, 기록 보기',
+              label: context.tr('최근 루트: {0}, 기록 보기', {'0': route.name}),
               excludeSemantics: true,
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
@@ -726,7 +735,10 @@ class _RecentRouteCard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '최근 루트 · ${date.month}월 ${date.day}일',
+                            context.tr('최근 루트 · {0}월 {1}일', {
+                              '0': date.month,
+                              '1': date.day,
+                            }),
                             style: TextStyle(color: t.secondary, fontSize: 13),
                           ),
                           Text(
@@ -763,7 +775,7 @@ class _RecentRouteCard extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              child: const Text('다시 달리기'),
+              child: Text(context.tr('다시 달리기')),
             ),
           ),
         ],
@@ -811,7 +823,7 @@ class _StartButton extends StatelessWidget {
               elevation: AppTheme.flatElevation,
               shadowColor: const WidgetStatePropertyAll(Colors.transparent),
             ),
-        child: const Column(
+        child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
@@ -826,7 +838,7 @@ class _StartButton extends StatelessWidget {
             ),
             SizedBox(height: 6),
             Text(
-              '자유 러닝',
+              context.tr('자유 러닝'),
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
             ),
           ],
@@ -929,7 +941,7 @@ class _WeeklyGoalSheetState extends State<WeeklyGoalSheet> {
                 alignment: Alignment.center,
                 children: [
                   Text(
-                    '이번 주 목표',
+                    context.tr('이번 주 목표'),
                     style: TextStyle(
                       color: t.label,
                       fontSize: 17,
@@ -941,7 +953,7 @@ class _WeeklyGoalSheetState extends State<WeeklyGoalSheet> {
                     child: TextButton(
                       onPressed: () => Navigator.of(context).pop(),
                       style: headerButton,
-                      child: const Text('취소'),
+                      child: Text(context.tr('취소')),
                     ),
                   ),
                   Align(
@@ -954,17 +966,17 @@ class _WeeklyGoalSheetState extends State<WeeklyGoalSheet> {
                           TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
                         ),
                       ),
-                      child: const Text('저장'),
+                      child: Text(context.tr('저장')),
                     ),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: AppSpacing.md),
-            caption('일주일에 달릴 거리'),
+            caption(context.tr('일주일에 달릴 거리')),
             const SizedBox(height: AppSpacing.xs),
             _GoalStepper(
-              label: '목표 거리',
+              label: context.tr('목표 거리'),
               value: _km,
               unit: 'km',
               min: WeeklyGoal.minKm,
@@ -1001,12 +1013,12 @@ class _WeeklyGoalSheetState extends State<WeeklyGoalSheet> {
               ],
             ),
             const SizedBox(height: AppSpacing.lg),
-            caption('일주일에 달릴 횟수'),
+            caption(context.tr('일주일에 달릴 횟수')),
             const SizedBox(height: AppSpacing.xs),
             _GoalStepper(
-              label: '러닝 횟수',
+              label: context.tr('러닝 횟수'),
               value: _days,
-              unit: '회',
+              unit: context.tr('회'),
               min: WeeklyGoal.minDays,
               max: WeeklyGoal.maxDays,
               onChanged: (v) => setState(() => _days = v),
@@ -1029,21 +1041,26 @@ class _WeeklyGoalSheetState extends State<WeeklyGoalSheet> {
                         Text.rich(
                           TextSpan(
                             children: [
-                              const TextSpan(text: '한 번에 '),
+                              TextSpan(text: context.tr('한 번에 ')),
                               TextSpan(
-                                text: '약 ${perRun.toStringAsFixed(1)}km',
+                                text: context.tr('약 {0}km', {
+                                  '0': perRun.toStringAsFixed(1),
+                                }),
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
-                              const TextSpan(text: '씩 달리면 돼요.'),
+                              TextSpan(text: context.tr('씩 달리면 돼요.')),
                             ],
                           ),
                           style: TextStyle(color: t.label, fontSize: 15),
                         ),
                         if (weeklyKm != null)
                           Text(
-                            '이번 주 기록 ${weeklyKm.toStringAsFixed(1)}km 기준 ${(weeklyKm / _km * 100).round().clamp(0, 100)}% 달성',
+                            context.tr('이번 주 기록 {0}km 기준 {1}% 달성', {
+                              '0': weeklyKm.toStringAsFixed(1),
+                              '1': (weeklyKm / _km * 100).round().clamp(0, 100),
+                            }),
                             style: TextStyle(color: t.secondary, fontSize: 15),
                           ),
                       ],
@@ -1056,7 +1073,7 @@ class _WeeklyGoalSheetState extends State<WeeklyGoalSheet> {
               Padding(
                 padding: const EdgeInsets.only(top: AppSpacing.xs),
                 child: Text(
-                  '한 번에 12km가 넘어요. 횟수를 늘리면 부담이 줄어요.',
+                  context.tr('한 번에 12km가 넘어요. 횟수를 늘리면 부담이 줄어요.'),
                   style: TextStyle(color: t.warnText, fontSize: 13),
                 ),
               ),
@@ -1076,7 +1093,7 @@ class _WeeklyGoalSheetState extends State<WeeklyGoalSheet> {
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              child: const Text('이 목표로 저장'),
+              child: Text(context.tr('이 목표로 저장')),
             ),
           ],
         ),
@@ -1124,7 +1141,7 @@ class _GoalStepper extends StatelessWidget {
     return Row(
       children: [
         button(
-          '$label 줄이기',
+          context.tr('{0} 줄이기', {'0': label}),
           RunlineIcons.minus,
           value > min ? value - 1 : null,
         ),
@@ -1159,7 +1176,11 @@ class _GoalStepper extends StatelessWidget {
             ),
           ),
         ),
-        button('$label 늘리기', RunlineIcons.plus, value < max ? value + 1 : null),
+        button(
+          context.tr('{0} 늘리기', {'0': label}),
+          RunlineIcons.plus,
+          value < max ? value + 1 : null,
+        ),
       ],
     );
   }

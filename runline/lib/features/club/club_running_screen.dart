@@ -7,6 +7,7 @@ import '../../shared/widgets/runline_icon.dart';
 import 'club_ui.dart';
 import 'club_run_editor_screen.dart';
 import 'club_run_detail_screen.dart';
+import '../../app/app_strings.dart';
 
 class ClubRunningScreen extends StatefulWidget {
   const ClubRunningScreen({super.key, required this.clubId, this.api});
@@ -142,7 +143,7 @@ class _ClubRunningScreenState extends State<ClubRunningScreen> {
                   spacing: 6,
                   children: [
                     if (run['is_participating'] == true)
-                      const ClubPill('참가 중', muted: true),
+                      ClubPill(context.tr('참가 중'), muted: true),
                     ClubPill(
                       runStateLabel(run['state']),
                       muted: run['state'] != 'recruiting',
@@ -166,7 +167,11 @@ class _ClubRunningScreenState extends State<ClubRunningScreen> {
             ),
             const SizedBox(height: 6),
             Text(
-              '${run['participant_count']} / ${run['capacity']}명 참여 · ${run['creator_nickname']}',
+              context.tr('{0} / {1}명 참여 · {2}', {
+                '0': run['participant_count'],
+                '1': run['capacity'],
+                '2': run['creator_nickname'],
+              }),
               style: TextStyle(color: t.secondary, fontSize: 13),
             ),
           ],
@@ -182,10 +187,10 @@ class _ClubRunningScreenState extends State<ClubRunningScreen> {
       backgroundColor: t.bg,
       appBar: clubAppBar(
         context,
-        '클럽 러닝',
+        context.tr('클럽 러닝'),
         actions: [
           IconButton(
-            tooltip: '러닝 만들기',
+            tooltip: context.tr('러닝 만들기'),
             onPressed: _create,
             icon: RunlineIcon(RunlineIcons.plus, size: 24, color: t.tint),
           ),
@@ -204,13 +209,13 @@ class _ClubRunningScreenState extends State<ClubRunningScreen> {
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
                   children: [
-                    for (final entry in const {
-                      'recruiting': '모집 중',
-                      'all': '전체',
-                      'upcoming': '예정',
-                      'in_progress': '진행 중',
-                      'past': '지난 러닝',
-                      'cancelled': '취소',
+                    for (final entry in {
+                      'recruiting': context.tr('모집 중'),
+                      'all': context.tr('전체'),
+                      'upcoming': context.tr('예정'),
+                      'in_progress': context.tr('진행 중'),
+                      'past': context.tr('지난 러닝'),
+                      'cancelled': context.tr('취소'),
                     }.entries)
                       _filterChip(entry.key, entry.value),
                   ],
@@ -219,7 +224,7 @@ class _ClubRunningScreenState extends State<ClubRunningScreen> {
               Expanded(
                 child: ClubPagedList(
                   controller: _list,
-                  emptyText: '해당하는 클럽 러닝이 없어요.',
+                  emptyText: context.tr('해당하는 클럽 러닝이 없어요.'),
                   itemBuilder: _run,
                 ),
               ),

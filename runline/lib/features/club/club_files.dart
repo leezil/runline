@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 
 import '../../shared/media/runline_api.dart';
+import '../../app/app_strings.dart';
 
 class ClubAttachmentFile {
   const ClubAttachmentFile(this.name, this.contentType, this.bytes);
@@ -22,7 +23,7 @@ class ClubFiles {
   };
   Future<ClubAttachmentFile?> pick() async {
     final file = await FilePicker.pickFile(
-      dialogTitle: '공지 첨부파일 선택',
+      dialogTitle: tr('공지 첨부파일 선택'),
       type: FileType.custom,
       allowedExtensions: types.keys.toList(),
     );
@@ -49,6 +50,6 @@ class ClubFiles {
         fileName: name,
         bytes: bytes,
         mimeType: contentType,
-        dialogTitle: '첨부파일 저장',
+        dialogTitle: tr('첨부파일 저장'),
       );
 }

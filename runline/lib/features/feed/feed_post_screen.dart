@@ -5,6 +5,7 @@ import '../../shared/media/runline_api.dart';
 import '../../shared/media/runline_image.dart';
 import 'feed_profile_screen.dart';
 import 'widgets/feed_avatar.dart';
+import '../../app/app_strings.dart';
 
 enum _PostAction { edit, delete }
 
@@ -122,8 +123,8 @@ class _FeedPostScreenState extends State<FeedPostScreen> {
       if (mounted && generation == _generation) {
         setState(
           () => _error = error is RunlineApiException
-              ? error.message
-              : '게시물을 불러오지 못했어요.',
+              ? tr(error.message)
+              : context.tr('게시물을 불러오지 못했어요.'),
         );
       }
     } finally {
@@ -173,12 +174,12 @@ class _FeedPostScreenState extends State<FeedPostScreen> {
       builder: (dialogContext) => ListenableBuilder(
         listenable: api.session,
         builder: (context, _) => AlertDialog(
-          title: const Text('게시글 삭제'),
-          content: const Text('게시글을 삭제할까요? 삭제한 게시글은 복구할 수 없어요.'),
+          title: Text(context.tr('게시글 삭제')),
+          content: Text(context.tr('게시글을 삭제할까요? 삭제한 게시글은 복구할 수 없어요.')),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('취소'),
+              child: Text(context.tr('취소')),
             ),
             FilledButton(
               onPressed: _currentAccount(api, postId, owner, epoch)
@@ -187,7 +188,7 @@ class _FeedPostScreenState extends State<FeedPostScreen> {
               style: FilledButton.styleFrom(
                 backgroundColor: Theme.of(context).colorScheme.error,
               ),
-              child: const Text('삭제'),
+              child: Text(context.tr('삭제')),
             ),
           ],
         ),
@@ -219,8 +220,8 @@ class _FeedPostScreenState extends State<FeedPostScreen> {
           SnackBar(
             content: Text(
               error is RunlineApiException
-                  ? error.message
-                  : '게시글을 삭제하지 못했어요. 다시 시도해주세요.',
+                  ? tr(error.message)
+                  : context.tr('게시글을 삭제하지 못했어요. 다시 시도해주세요.'),
             ),
           ),
         );
@@ -242,11 +243,11 @@ class _FeedPostScreenState extends State<FeedPostScreen> {
       canPop: !_deleting,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('게시물'),
+          title: Text(context.tr('게시물')),
           actions: [
             if (_ownsPost)
               PopupMenuButton<_PostAction>(
-                tooltip: '게시글 메뉴',
+                tooltip: context.tr('게시글 메뉴'),
                 enabled: !_busy,
                 icon: const Icon(Icons.more_vert),
                 onSelected: (action) {
@@ -258,14 +259,14 @@ class _FeedPostScreenState extends State<FeedPostScreen> {
                   }
                 },
                 itemBuilder: (context) => [
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: _PostAction.edit,
-                    child: Text('게시글 수정'),
+                    child: Text(context.tr('게시글 수정')),
                   ),
                   PopupMenuItem(
                     value: _PostAction.delete,
                     child: Text(
-                      '게시글 삭제',
+                      context.tr('게시글 삭제'),
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.error,
                       ),
@@ -283,10 +284,13 @@ class _FeedPostScreenState extends State<FeedPostScreen> {
             children: [
               if (_deleting) const LinearProgressIndicator(),
               if (!widget.api.session.isSignedIn)
-                const Text('로그인 후 게시물을 확인해주세요.'),
+                Text(context.tr('로그인 후 게시물을 확인해주세요.')),
               if (_loading) const Center(child: CircularProgressIndicator()),
               if (_error != null)
-                TextButton(onPressed: _load, child: Text('$_error 다시 시도')),
+                TextButton(
+                  onPressed: _load,
+                  child: Text(context.tr('{0} 다시 시도', {'0': _error})),
+                ),
               if (post != null) ...[
                 ListTile(
                   contentPadding: EdgeInsets.zero,

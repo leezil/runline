@@ -10,6 +10,7 @@ import '../../shared/media/runline_image.dart';
 import '../feed/widgets/feed_avatar.dart';
 import 'club_members_screen.dart';
 import 'club_ui.dart';
+import '../../app/app_strings.dart';
 
 class ClubSettingsScreen extends StatefulWidget {
   const ClubSettingsScreen({super.key, required this.clubId, this.api});
@@ -92,7 +93,7 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
         },
       );
       if (!mounted) return;
-      clubMessage(context, '클럽 정보를 저장했어요.');
+      clubMessage(context, context.tr('클럽 정보를 저장했어요.'));
       await _load();
     });
   }
@@ -101,10 +102,10 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
     final close = _owner;
     if (!await confirmClubAction(
       context,
-      close ? '클럽 폐쇄' : '클럽 탈퇴',
+      close ? context.tr('클럽 폐쇄') : context.tr('클럽 탈퇴'),
       close
-          ? '클럽을 폐쇄하면 모든 멤버의 접근이 종료되고 진행 예정인 러닝도 취소됩니다. 폐쇄할까요?'
-          : '클럽에서 탈퇴할까요? 예정된 참가·주최 러닝은 취소되고, 재가입해도 이전 채팅은 볼 수 없어요.',
+          ? context.tr('클럽을 폐쇄하면 모든 멤버의 접근이 종료되고 진행 예정인 러닝도 취소됩니다. 폐쇄할까요?')
+          : context.tr('클럽에서 탈퇴할까요? 예정된 참가·주최 러닝은 취소되고, 재가입해도 이전 채팅은 볼 수 없어요.'),
     )) {
       return;
     }
@@ -132,7 +133,11 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
   }
 
   Future<void> _removeCover() async {
-    if (!await confirmClubAction(context, '대표 사진 삭제', '현재 클럽 대표 사진을 삭제할까요?')) {
+    if (!await confirmClubAction(
+      context,
+      context.tr('대표 사진 삭제'),
+      context.tr('현재 클럽 대표 사진을 삭제할까요?'),
+    )) {
       return;
     }
     if (!mounted) return;
@@ -165,7 +170,7 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
     return PopScope(
       canPop: !_busy,
       child: Scaffold(
-        appBar: AppBar(title: const Text('클럽 설정')),
+        appBar: AppBar(title: Text(context.tr('클럽 설정'))),
         body: _error != null
             ? ClubLoadError(error: _error!, retry: () => _load())
             : home == null
@@ -190,12 +195,12 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
                         children: [
                           OutlinedButton(
                             onPressed: _busy ? null : _cover,
-                            child: const Text('대표 사진 변경'),
+                            child: Text(context.tr('대표 사진 변경')),
                           ),
                           if (home['club']['image_url'] != null)
                             TextButton(
                               onPressed: _busy ? null : _removeCover,
-                              child: const Text('대표 사진 삭제'),
+                              child: Text(context.tr('대표 사진 삭제')),
                             ),
                         ],
                       ),
@@ -203,37 +208,43 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
                         controller: _name,
                         enabled: !_busy,
                         maxLength: 50,
-                        decoration: const InputDecoration(labelText: '클럽 이름'),
+                        decoration: InputDecoration(
+                          labelText: context.tr('클럽 이름'),
+                        ),
                         validator: (value) => value?.trim().isNotEmpty == true
                             ? null
-                            : '클럽 이름을 입력해주세요.',
+                            : context.tr('클럽 이름을 입력해주세요.'),
                       ),
                       TextFormField(
                         controller: _region,
                         enabled: !_busy,
                         maxLength: 100,
-                        decoration: const InputDecoration(labelText: '활동 지역'),
+                        decoration: InputDecoration(
+                          labelText: context.tr('활동 지역'),
+                        ),
                         validator: (value) => value?.trim().isNotEmpty == true
                             ? null
-                            : '활동 지역을 입력해주세요.',
+                            : context.tr('활동 지역을 입력해주세요.'),
                       ),
                       TextFormField(
                         controller: _description,
                         enabled: !_busy,
                         maxLength: 2000,
                         maxLines: 4,
-                        decoration: const InputDecoration(labelText: '클럽 소개'),
+                        decoration: InputDecoration(
+                          labelText: context.tr('클럽 소개'),
+                        ),
                       ),
                       FilledButton(
                         onPressed: _busy ? null : _save,
-                        child: const Text('클럽 정보 저장'),
+                        child: Text(context.tr('클럽 정보 저장')),
                       ),
                       const Divider(height: 32),
                       OutlinedButton(
                         onPressed: _busy ? null : _members,
-                        child: const Text('멤버 관리 · 클럽장 위임'),
+                        child: Text(context.tr('멤버 관리 · 클럽장 위임')),
                       ),
-                      const Text('클럽장은 다른 멤버에게 권한을 위임한 뒤 탈퇴할 수 있어요.'),
+                      Text(context.tr('클럽장은 다른 멤버에게 권한을 위임한 뒤 탈퇴할 수 있어요.')),
                     ] else ...[
                       Text(
                         home['club']['name'] as String,
@@ -248,7 +259,9 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
                       style: OutlinedButton.styleFrom(
                         foregroundColor: Theme.of(context).colorScheme.error,
                       ),
-                      child: Text(_owner ? '클럽 폐쇄' : '클럽 탈퇴'),
+                      child: Text(
+                        _owner ? context.tr('클럽 폐쇄') : context.tr('클럽 탈퇴'),
+                      ),
                     ),
                     if (_busy) const LinearProgressIndicator(),
                   ],
@@ -344,7 +357,7 @@ class _ClubProfileEditorScreenState extends State<ClubProfileEditorScreen> {
       canPop: !_busy,
       child: Scaffold(
         backgroundColor: t.grouped,
-        appBar: clubAppBar(context, '프로필 편집'),
+        appBar: clubAppBar(context, context.tr('프로필 편집')),
         body: _error != null
             ? ClubLoadError(error: _error!, retry: _load)
             : _profile == null
@@ -375,7 +388,7 @@ class _ClubProfileEditorScreenState extends State<ClubProfileEditorScreen> {
                             right: -4,
                             bottom: -4,
                             child: IconButton(
-                              tooltip: '사진 고르기',
+                              tooltip: context.tr('사진 고르기'),
                               onPressed: _busy ? null : _avatar,
                               style: IconButton.styleFrom(
                                 backgroundColor: t.strong,
@@ -401,7 +414,7 @@ class _ClubProfileEditorScreenState extends State<ClubProfileEditorScreen> {
                         TextButton(
                           onPressed: _busy ? null : _avatar,
                           style: TextButton.styleFrom(foregroundColor: t.tint),
-                          child: const Text('프로필 사진 변경'),
+                          child: Text(context.tr('프로필 사진 변경')),
                         ),
                         if (_profile!['avatar_url'] != null)
                           TextButton(
@@ -411,7 +424,7 @@ class _ClubProfileEditorScreenState extends State<ClubProfileEditorScreen> {
                             style: TextButton.styleFrom(
                               foregroundColor: t.secondary,
                             ),
-                            child: const Text('프로필 사진 삭제'),
+                            child: Text(context.tr('프로필 사진 삭제')),
                           ),
                       ],
                     ),
@@ -429,14 +442,14 @@ class _ClubProfileEditorScreenState extends State<ClubProfileEditorScreen> {
                           fontWeight: FontWeight.w500,
                         ),
                         decoration: InputDecoration(
-                          labelText: '닉네임',
+                          labelText: context.tr('닉네임'),
                           floatingLabelBehavior: FloatingLabelBehavior.always,
                           labelStyle: TextStyle(
                             color: t.secondary,
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
                           ),
-                          helperText: '클럽과 피드 등 앱 전체에서 사용하는 이름이에요.',
+                          helperText: context.tr('클럽과 피드 등 앱 전체에서 사용하는 이름이에요.'),
                           helperMaxLines: 2,
                           helperStyle: TextStyle(
                             color: t.secondary,
@@ -453,7 +466,7 @@ class _ClubProfileEditorScreenState extends State<ClubProfileEditorScreen> {
                         ),
                         validator: (value) => value?.trim().isNotEmpty == true
                             ? null
-                            : '닉네임을 입력해주세요.',
+                            : context.tr('닉네임을 입력해주세요.'),
                       ),
                     ),
                     if (_api.session.isSignedIn) ...[
@@ -482,7 +495,7 @@ class _ClubProfileEditorScreenState extends State<ClubProfileEditorScreen> {
                             const SizedBox(width: 12),
                             Expanded(
                               child: Text(
-                                '카카오 계정',
+                                context.tr('카카오 계정'),
                                 style: TextStyle(
                                   color: t.label,
                                   fontSize: 15,
@@ -491,7 +504,7 @@ class _ClubProfileEditorScreenState extends State<ClubProfileEditorScreen> {
                               ),
                             ),
                             Text(
-                              '연결됨',
+                              context.tr('연결됨'),
                               style: TextStyle(
                                 color: t.tint,
                                 fontSize: 13,
@@ -518,7 +531,7 @@ class _ClubProfileEditorScreenState extends State<ClubProfileEditorScreen> {
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                      child: const Text('프로필 저장'),
+                      child: Text(context.tr('프로필 저장')),
                     ),
                     if (_busy)
                       const Padding(

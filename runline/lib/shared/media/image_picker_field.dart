@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'image_optimizer.dart';
+import '../../app/app_strings.dart';
 
 class UploadImagePicker extends StatefulWidget {
   const UploadImagePicker({
@@ -67,8 +68,8 @@ class UploadImagePickerState extends State<UploadImagePicker> {
       if (mounted) {
         setState(
           () => _error = error is ImageOptimizationException
-              ? error.message
-              : '사진을 선택하지 못했어요. 다시 시도해주세요.',
+              ? tr(error.message)
+              : context.tr('사진을 선택하지 못했어요. 다시 시도해주세요.'),
         );
       }
     } finally {
@@ -107,7 +108,7 @@ class UploadImagePickerState extends State<UploadImagePicker> {
                     top: 0,
                     right: 0,
                     child: IconButton.filledTonal(
-                      tooltip: '사진 삭제',
+                      tooltip: context.tr('사진 삭제'),
                       icon: const Icon(Icons.close, size: 16),
                       onPressed:
                           !widget.enabled || _busy || i < widget.lockedCount
@@ -133,11 +134,11 @@ class UploadImagePickerState extends State<UploadImagePicker> {
                         height: 24,
                         child: CircularProgressIndicator(),
                       )
-                    : const Column(
+                    : Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Icon(Icons.add_photo_alternate_outlined),
-                          Text('사진 추가'),
+                          Text(context.tr('사진 추가')),
                         ],
                       ),
               ),
@@ -145,9 +146,9 @@ class UploadImagePickerState extends State<UploadImagePicker> {
         ],
       ),
       if (_busy)
-        const Padding(
+        Padding(
           padding: EdgeInsets.only(top: 8),
-          child: Text('사진을 준비하고 있어요…'),
+          child: Text(context.tr('사진을 준비하고 있어요…')),
         ),
       if (_error != null)
         Padding(

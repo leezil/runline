@@ -7,6 +7,7 @@ import '../../../shared/widgets/runline_icon.dart';
 import '../club_ui.dart';
 import 'club_chat_controller.dart';
 import '../../../shared/media/runline_api.dart';
+import '../../../app/app_strings.dart';
 
 class ClubChatScreen extends StatefulWidget {
   const ClubChatScreen({
@@ -73,7 +74,7 @@ class _ClubChatScreenState extends State<ClubChatScreen>
     final error = _chat.send(_input.text);
     if (error != null) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error)));
+          .showSnackBar(SnackBar(content: Text(context.tr(error))));
       return;
     }
     _input.clear();
@@ -110,7 +111,7 @@ class _ClubChatScreenState extends State<ClubChatScreen>
               padding: const EdgeInsets.symmetric(horizontal: 4),
               minimumSize: const Size(0, 32),
             ),
-            child: const Text('다시 보내기'),
+            child: Text(context.tr('다시 보내기')),
           ),
         if (footer != null)
           Text(footer, style: TextStyle(color: t.secondary, fontSize: 12)),
@@ -211,7 +212,7 @@ class _ClubChatScreenState extends State<ClubChatScreen>
         actions: [
           if (!connected)
             IconButton(
-              tooltip: '다시 연결',
+              tooltip: context.tr('다시 연결'),
               onPressed: _chat.connect,
               icon: const Icon(Icons.refresh),
             ),
@@ -222,7 +223,7 @@ class _ClubChatScreenState extends State<ClubChatScreen>
           if (_chat.error != null)
             Padding(
               padding: const EdgeInsets.all(10),
-              child: Text(_chat.error!),
+              child: Text(context.tr(_chat.error!)),
             ),
           if (_chat.connection == ChatConnectionState.connecting)
             const LinearProgressIndicator(),
@@ -238,9 +239,9 @@ class _ClubChatScreenState extends State<ClubChatScreen>
                     item.content,
                     mine: true,
                     footer: switch (item.status) {
-                      PendingChatStatus.queued => '전송 대기',
-                      PendingChatStatus.sending => '전송 중',
-                      PendingChatStatus.failed => '전송 실패',
+                      PendingChatStatus.queued => context.tr('전송 대기'),
+                      PendingChatStatus.sending => context.tr('전송 중'),
+                      PendingChatStatus.failed => context.tr('전송 실패'),
                     },
                     retry: item.status == PendingChatStatus.failed
                         ? () => _chat.retry(item.id)
@@ -257,7 +258,9 @@ class _ClubChatScreenState extends State<ClubChatScreen>
                                 ? null
                                 : _chat.loadOlder,
                             child: Text(
-                              _chat.loadingOlder ? '불러오는 중…' : '이전 대화 보기',
+                              _chat.loadingOlder
+                                  ? context.tr('불러오는 중…')
+                                  : context.tr('이전 대화 보기'),
                             ),
                           )
                         : Center(
@@ -271,7 +274,7 @@ class _ClubChatScreenState extends State<ClubChatScreen>
                                 borderRadius: BorderRadius.circular(14),
                               ),
                               child: Text(
-                                '가입 이후의 대화만 표시돼요.',
+                                context.tr('가입 이후의 대화만 표시돼요.'),
                                 style: TextStyle(
                                   color: t.secondary,
                                   fontSize: 13,
@@ -288,7 +291,7 @@ class _ClubChatScreenState extends State<ClubChatScreen>
                   item.content,
                   mine: item.membershipId == _chat.membershipId,
                   name: item.nickname,
-                  footer: '$time · 저장됨',
+                  footer: context.tr('{0} · 저장됨', {'0': time}),
                 );
               },
             ),
@@ -313,7 +316,7 @@ class _ClubChatScreenState extends State<ClubChatScreen>
                         maxLength: 2000,
                         style: TextStyle(color: t.label, fontSize: 16),
                         decoration: InputDecoration(
-                          hintText: '메시지 보내기',
+                          hintText: context.tr('메시지 보내기'),
                           hintStyle: TextStyle(
                             color: t.secondary,
                             fontSize: 16,
@@ -336,7 +339,7 @@ class _ClubChatScreenState extends State<ClubChatScreen>
                     ),
                     const SizedBox(width: 8),
                     IconButton.filled(
-                      tooltip: '메시지 보내기',
+                      tooltip: context.tr('메시지 보내기'),
                       onPressed: _chat.canSend ? _send : null,
                       style: IconButton.styleFrom(
                         backgroundColor: t.accent,

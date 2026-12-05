@@ -14,6 +14,7 @@ import '../running/running_screen.dart';
 import '../running/running_goal.dart';
 import '../running/running_location.dart';
 import '../running/running_tabs.dart';
+import '../../app/app_strings.dart';
 
 /// 루트 그리기 2단계. 기준 시안: docs/design/RUNLINE_screens/09_draw_step2.png
 ///
@@ -79,9 +80,9 @@ class _RouteRecommendationScreenState extends State<RouteRecommendationScreen> {
         bottom: false,
         child: Column(
           children: [
-            const RouteFlowHeader(
-              backLabel: '다시 그리기',
-              title: '루트 그리기',
+            RouteFlowHeader(
+              backLabel: context.tr('다시 그리기'),
+              title: context.tr('루트 그리기'),
               step: '2 / 2',
             ),
             Expanded(
@@ -114,7 +115,10 @@ class _RouteRecommendationScreenState extends State<RouteRecommendationScreen> {
                                   top: AppSpacing.sm,
                                   child: _MapChip(
                                     text: _preview
-                                        ? '지도 예시: ${_selectedRoute.name} · ${_km(_selectedRoute)}'
+                                        ? context.tr('지도 예시: {0} · {1}', {
+                                            '0': _selectedRoute.name,
+                                            '1': _km(_selectedRoute),
+                                          })
                                         : '${_selectedRoute.name} · ${_km(_selectedRoute)}',
                                   ),
                                 ),
@@ -150,7 +154,7 @@ class _RouteRecommendationScreenState extends State<RouteRecommendationScreen> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Text(
-                                '이 루트로 달려볼까요?',
+                                context.tr('이 루트로 달려볼까요?'),
                                 style: TextStyle(
                                   color: t.label,
                                   fontSize: 22,
@@ -161,8 +165,12 @@ class _RouteRecommendationScreenState extends State<RouteRecommendationScreen> {
                               if (_routes.isEmpty)
                                 Text(
                                   widget.result?.source == 'synthetic'
-                                      ? '연결 테스트 결과 · synthetic 가상 도로이며 실제 러닝 코스가 아닙니다.'
-                                      : '추천 가능한 경로가 없습니다. 거리·그림·기준 위치를 변경하여 다시 시도해주세요.',
+                                      ? context.tr(
+                                          '연결 테스트 결과 · synthetic 가상 도로이며 실제 러닝 코스가 아닙니다.',
+                                        )
+                                      : context.tr(
+                                          '추천 가능한 경로가 없습니다. 거리·그림·기준 위치를 변경하여 다시 시도해주세요.',
+                                        ),
                                   key: const Key('empty-routes'),
                                   style: TextStyle(
                                     color: t.secondary,
@@ -205,7 +213,7 @@ class _RouteRecommendationScreenState extends State<RouteRecommendationScreen> {
                 child: FilledButton(
                   key: const Key('route-running-start'),
                   onPressed: _onStart,
-                  child: const Text('이 루트로 러닝 시작'),
+                  child: Text(context.tr('이 루트로 러닝 시작')),
                 ),
               ),
             ),
@@ -217,14 +225,20 @@ class _RouteRecommendationScreenState extends State<RouteRecommendationScreen> {
 
   String get _subtitle {
     final count = _routes.length;
-    if (_preview) return '예시 경로 $count개를 보여드려요';
+    if (_preview) return context.tr('예시 경로 {0}개를 보여드려요', {'0': count});
     final radius = widget.searchRadiusLabel;
     final target = widget.targetDistanceKm;
-    if (radius == null || target == null) return '그린 모양과 비슷한 길 $count개를 찾았어요';
+    if (radius == null || target == null) {
+      return context.tr('그린 모양과 비슷한 길 {0}개를 찾았어요', {'0': count});
+    }
     final km = target == target.roundToDouble()
         ? target.toStringAsFixed(0)
         : target.toStringAsFixed(1);
-    return '출발지 반경 $radius 안에서 $km km에 가까운 길 $count개를 찾았어요';
+    return context.tr('출발지 반경 {0} 안에서 {1} km에 가까운 길 {2}개를 찾았어요', {
+      '0': radius,
+      '1': km,
+      '2': count,
+    });
   }
 
   static String _km(RecommendedRoute route) =>
@@ -288,10 +302,10 @@ class _RouteOption extends StatelessWidget {
     final t = context.tokens;
     // TODO: 기능 연결 필요 (시안 09_draw_step2) - 루트별 설명("큰길 위주" 등). 서버가 이름만 제공
     final detail = preview
-        ? '예시 경로'
+        ? context.tr('예시 경로')
         : route.approachMeters == null
         ? null
-        : '출발점까지 ${route.approachMeters!.round()} m';
+        : context.tr('출발점까지 {0} m', {'0': route.approachMeters!.round()});
     return Semantics(
       selected: selected,
       button: true,
@@ -325,13 +339,13 @@ class _RouteOption extends StatelessWidget {
                           : Border.all(color: t.tertiary, width: 1.5),
                     ),
                     child: selected
-                        ? const Center(
+                        ? Center(
                             child: RunlineIcon(
                               RunlineIcons.check,
                               size: 13,
                               strokeWidth: 3,
                               color: Colors.white,
-                              semanticLabel: '선택됨',
+                              semanticLabel: context.tr('선택됨'),
                             ),
                           )
                         : null,
@@ -370,7 +384,9 @@ class _RouteOption extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        '약 ${route.estimatedDuration.inMinutes}분',
+                        context.tr('약 {0}분', {
+                          '0': route.estimatedDuration.inMinutes,
+                        }),
                         style: TextStyle(color: t.secondary, fontSize: 13),
                       ),
                     ],
@@ -443,7 +459,9 @@ class _RouteStartScreenState extends State<RouteStartScreen> {
     });
     if (position == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('현재 위치를 확인하지 못했어요. 위치 권한과 GPS를 확인해주세요.')),
+        SnackBar(
+          content: Text(context.tr('현재 위치를 확인하지 못했어요. 위치 권한과 GPS를 확인해주세요.')),
+        ),
       );
     }
   }
@@ -474,7 +492,7 @@ class _RouteStartScreenState extends State<RouteStartScreen> {
                   ColoredBox(
                     color: t.mapBg,
                     child: Semantics(
-                      label: '코스 지도',
+                      label: context.tr('코스 지도'),
                       child: RunlineMapView(
                         routeCoordinates: widget.route.coordinates,
                         routeRun: true,
@@ -502,7 +520,7 @@ class _RouteStartScreenState extends State<RouteStartScreen> {
                     bottom: RouteBottomSheet.overlap + AppSpacing.md,
                     child: RouteMapButton(
                       key: const Key('route-start-locate'),
-                      tooltip: '내 위치',
+                      tooltip: context.tr('내 위치'),
                       icon: RunlineIcons.location,
                       selected: _following,
                       onPressed: _locating ? null : _locate,
@@ -529,7 +547,7 @@ class _RouteStartScreenState extends State<RouteStartScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Text(
-                          '코스 준비 완료',
+                          context.tr('코스 준비 완료'),
                           textAlign: TextAlign.center,
                           style: TextStyle(color: t.secondary, fontSize: 15),
                         ),
@@ -562,7 +580,7 @@ class _RouteStartScreenState extends State<RouteStartScreen> {
                               fontWeight: FontWeight.w700,
                             ),
                           ),
-                          child: const Text('시작'),
+                          child: Text(context.tr('시작')),
                         ),
                       ],
                     ),

@@ -5,6 +5,7 @@ import '../../app/app_spacing.dart';
 import '../../app/runline_tokens.dart';
 import '../../shared/widgets/runline_icon.dart';
 import 'running_measurement.dart';
+import '../../app/app_strings.dart';
 
 /// 러닝 중 화면 색 (시안은 테마와 무관하게 항상 어두운 화면).
 abstract final class RunningColors {
@@ -109,7 +110,7 @@ class RunningDashboard extends StatefulWidget {
 }
 
 class _RunningDashboardState extends State<RunningDashboard> {
-  static const _pageLabels = ['기록', '지도', '구간 페이스'];
+  static List<String> get _pageLabels => [tr('기록'), tr('지도'), tr('구간 페이스')];
 
   final _pages = PageController();
   int _page = 0;
@@ -208,7 +209,7 @@ class _RunningDashboardState extends State<RunningDashboard> {
         const SizedBox(height: AppSpacing.md - 4),
         Semantics(
           container: true,
-          label: '러닝 정보',
+          label: context.tr('러닝 정보'),
           child: Row(
             children: [
               for (final (index, label) in _pageLabels.indexed) ...[
@@ -260,8 +261,8 @@ class _RunningDashboardState extends State<RunningDashboard> {
           ),
         ),
         const SizedBox(height: 4),
-        const Text(
-          '킬로미터',
+        Text(
+          context.tr('킬로미터'),
           style: TextStyle(
             color: RunningColors.sub,
             fontSize: 17,
@@ -276,7 +277,9 @@ class _RunningDashboardState extends State<RunningDashboard> {
             children: [
               Expanded(
                 child: Text(
-                  goal.reached ? '목표 달성! 계속 달려도 기록돼요' : goal.remaining,
+                  goal.reached
+                      ? context.tr('목표 달성! 계속 달려도 기록돼요')
+                      : goal.remaining,
                   style: const TextStyle(
                     color: RunningColors.sub75,
                     fontSize: 13,
@@ -302,11 +305,11 @@ class _RunningDashboardState extends State<RunningDashboard> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: _Stat(label: '시간', value: widget.elapsed),
+              child: _Stat(label: context.tr('시간'), value: widget.elapsed),
             ),
             const SizedBox(width: AppSpacing.lg),
             Expanded(
-              child: _Stat(label: '평균 페이스', value: widget.pace),
+              child: _Stat(label: context.tr('평균 페이스'), value: widget.pace),
             ),
           ],
         ),
@@ -317,9 +320,9 @@ class _RunningDashboardState extends State<RunningDashboard> {
   Widget _mapPage() {
     final route = widget.route;
     final legend = <(Widget, String)>[
-      (const _LegendLine(), '달린 길'),
-      if (route != null) (const _LegendLine(opacity: .35), '남은 루트'),
-      (const _LegendDot(), '현재 위치'),
+      (const _LegendLine(), context.tr('달린 길')),
+      if (route != null) (const _LegendLine(opacity: .35), context.tr('남은 루트')),
+      (const _LegendDot(), context.tr('현재 위치')),
     ];
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, AppSpacing.md, 20, _bottomInset),
@@ -365,9 +368,9 @@ class _RunningDashboardState extends State<RunningDashboard> {
           const SizedBox(height: AppSpacing.sm),
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
-                  '루트 진행',
+                  context.tr('루트 진행'),
                   style: TextStyle(color: RunningColors.sub, fontSize: 13),
                 ),
               ),
@@ -430,7 +433,7 @@ class _RunningDashboardState extends State<RunningDashboard> {
     final controls = widget.controls;
     final locked = _locked;
     final hint = locked
-        ? '화면이 잠겨 있어요 · 자물쇠를 눌러 풀어요'
+        ? context.tr('화면이 잠겨 있어요 · 자물쇠를 눌러 풀어요')
         : _showFinishHint
         ? controls.finishHint
         : null;
@@ -473,7 +476,9 @@ class _RunningDashboardState extends State<RunningDashboard> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 _RoundButton(
-                  tooltip: locked ? '화면 잠금 해제' : '화면 잠금',
+                  tooltip: locked
+                      ? context.tr('화면 잠금 해제')
+                      : context.tr('화면 잠금'),
                   selected: locked,
                   onPressed: () => setState(() {
                     _locked = !locked;
@@ -494,7 +499,7 @@ class _RunningDashboardState extends State<RunningDashboard> {
                 ),
                 const SizedBox(width: 28),
                 _RoundButton(
-                  tooltip: '종료',
+                  tooltip: context.tr('종료'),
                   onPressed: locked
                       ? null
                       : controls.onFinish ??
@@ -582,7 +587,7 @@ class _RunningSplitPageState extends State<RunningSplitPage> {
           children: [
             Expanded(
               child: _SummaryCard(
-                label: '평균 페이스',
+                label: context.tr('평균 페이스'),
                 value: widget.pace,
                 colors: c,
               ),
@@ -590,7 +595,7 @@ class _RunningSplitPageState extends State<RunningSplitPage> {
             const SizedBox(width: AppSpacing.xs),
             Expanded(
               child: _SummaryCard(
-                label: '가장 빠른 구간',
+                label: context.tr('가장 빠른 구간'),
                 value: fastest == null ? '--' : _formatPace(fastest),
                 accent: fastest != null,
                 colors: c,
@@ -629,7 +634,7 @@ class _RunningSplitPageState extends State<RunningSplitPage> {
         if (splits.isEmpty) ...[
           const SizedBox(height: AppSpacing.sm),
           Text(
-            '1km를 달리면 첫 구간 기록이 생겨요',
+            context.tr('1km를 달리면 첫 구간 기록이 생겨요'),
             textAlign: TextAlign.center,
             style: TextStyle(color: c.sub, fontSize: 13),
           ),
@@ -964,8 +969,8 @@ class _SplitRow extends StatelessWidget {
                 color: RunlinePalette.accent,
                 borderRadius: BorderRadius.circular(AppRadius.pill),
               ),
-              child: const Text(
-                '최고',
+              child: Text(
+                context.tr('최고'),
                 style: TextStyle(
                   color: RunlinePalette.ink,
                   fontSize: 11,
@@ -1019,7 +1024,7 @@ class _CurrentSplitRow extends StatelessWidget {
           ),
           const SizedBox(width: AppSpacing.sm),
           Text(
-            '진행 중 ${distanceKm.toStringAsFixed(2)}km',
+            context.tr('진행 중 {0}km', {'0': distanceKm.toStringAsFixed(2)}),
             style: TextStyle(
               color: colors.sub,
               fontSize: 13,
@@ -1439,7 +1444,7 @@ class _RouteRunningDashboardState extends State<RouteRunningDashboard> {
                     children: [
                       Expanded(
                         child: Text(
-                          '루트 진행',
+                          context.tr('루트 진행'),
                           style: TextStyle(color: t.secondary, fontSize: 13),
                         ),
                       ),
@@ -1484,7 +1489,7 @@ class _RouteRunningDashboardState extends State<RouteRunningDashboard> {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               RouteMapButton(
-                tooltip: _locked ? '화면 잠금 해제' : '화면 잠금',
+                tooltip: _locked ? context.tr('화면 잠금 해제') : context.tr('화면 잠금'),
                 icon: RunlineIcons.lock,
                 selected: _locked,
                 onPressed: () => setState(() {
@@ -1508,7 +1513,7 @@ class _RouteRunningDashboardState extends State<RouteRunningDashboard> {
     final controls = widget.controls;
     final locked = _locked;
     final hint = locked
-        ? '화면이 잠겨 있어요 · 자물쇠를 눌러 풀어요'
+        ? context.tr('화면이 잠겨 있어요 · 자물쇠를 눌러 풀어요')
         : _showFinishHint
         ? controls.finishHint
         : null;
@@ -1529,7 +1534,10 @@ class _RouteRunningDashboardState extends State<RouteRunningDashboard> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Semantics(
-                label: '페이지 ${_page + 1} / $_pageCount',
+                label: context.tr('페이지 {0} / {1}', {
+                  '0': _page + 1,
+                  '1': _pageCount,
+                }),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -1589,17 +1597,23 @@ class _RouteRunningDashboardState extends State<RouteRunningDashboard> {
               Row(
                 children: [
                   Expanded(
-                    child: _SheetStat(value: widget.elapsed, label: '시간'),
+                    child: _SheetStat(
+                      value: widget.elapsed,
+                      label: context.tr('시간'),
+                    ),
                   ),
                   Expanded(
                     child: _SheetStat(
                       value: widget.distanceKm.toStringAsFixed(2),
-                      label: '거리(km)',
+                      label: context.tr('거리(km)'),
                       valueKey: const Key('running-distance'),
                     ),
                   ),
                   Expanded(
-                    child: _SheetStat(value: widget.pace, label: '페이스'),
+                    child: _SheetStat(
+                      value: widget.pace,
+                      label: context.tr('페이스'),
+                    ),
                   ),
                 ],
               ),
@@ -1617,7 +1631,7 @@ class _RouteRunningDashboardState extends State<RouteRunningDashboard> {
                     child: Align(
                       alignment: Alignment.center,
                       child: _RoundButton(
-                        tooltip: '종료',
+                        tooltip: context.tr('종료'),
                         onPressed: locked
                             ? null
                             : controls.onFinish ??

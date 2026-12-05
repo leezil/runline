@@ -6,6 +6,7 @@ import '../../shared/media/runline_image.dart';
 import 'feed_follow_list_screen.dart';
 import 'feed_post_screen.dart';
 import 'widgets/feed_avatar.dart';
+import '../../app/app_strings.dart';
 
 class FeedProfileScreen extends StatefulWidget {
   const FeedProfileScreen({
@@ -109,8 +110,8 @@ class _FeedProfileScreenState extends State<FeedProfileScreen> {
 
   bool _current(int generation) => mounted && generation == _generation;
   String _message(Object error) => error is RunlineApiException
-      ? error.message
-      : '정보를 불러오지 못했어요. 다시 시도해주세요.';
+      ? tr(error.message)
+      : context.tr('정보를 불러오지 못했어요. 다시 시도해주세요.');
 
   Future<void> _load() async {
     if (_changingFollow) return;
@@ -258,7 +259,11 @@ class _FeedProfileScreenState extends State<FeedProfileScreen> {
     final name = (profile?['nickname'] as String?)?.trim();
     return Scaffold(
       appBar: AppBar(
-        title: Text(_ownProfile || widget.userId == null ? '내 프로필' : '프로필'),
+        title: Text(
+          _ownProfile || widget.userId == null
+              ? context.tr('내 프로필')
+              : context.tr('프로필'),
+        ),
       ),
       body: RefreshIndicator(
         onRefresh: _load,
@@ -271,23 +276,25 @@ class _FeedProfileScreenState extends State<FeedProfileScreen> {
                 child: Column(
                   children: [
                     if (!_api.session.isSignedIn)
-                      const Text('로그인 후 프로필을 확인해주세요.'),
+                      Text(context.tr('로그인 후 프로필을 확인해주세요.')),
                     if (_loading) const CircularProgressIndicator(),
                     if (_error != null)
                       TextButton(
                         onPressed: _load,
-                        child: Text('$_error 다시 시도'),
+                        child: Text(context.tr('{0} 다시 시도', {'0': _error})),
                       ),
                     if (profile != null) ...[
                       FeedAvatar(
-                        name: name == null || name.isEmpty ? '러너' : name,
+                        name: name == null || name.isEmpty
+                            ? context.tr('러너')
+                            : name,
                         avatarUrl: profile['avatarUrl'] as String?,
                         api: _api,
                         radius: 42,
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        name == null || name.isEmpty ? '러너' : name,
+                        name == null || name.isEmpty ? context.tr('러너') : name,
                         style: Theme.of(context).textTheme.headlineMedium,
                       ),
                       if ((profile['bio'] as String? ?? '').trim().isNotEmpty)
@@ -301,11 +308,19 @@ class _FeedProfileScreenState extends State<FeedProfileScreen> {
                         children: [
                           TextButton(
                             onPressed: () => _openFollowList(following: false),
-                            child: Text('팔로워 ${profile['followerCount']}'),
+                            child: Text(
+                              context.tr('팔로워 {0}', {
+                                '0': profile['followerCount'],
+                              }),
+                            ),
                           ),
                           TextButton(
                             onPressed: () => _openFollowList(following: true),
-                            child: Text('팔로잉 ${profile['followingCount']}'),
+                            child: Text(
+                              context.tr('팔로잉 {0}', {
+                                '0': profile['followingCount'],
+                              }),
+                            ),
                           ),
                         ],
                       ),
@@ -315,10 +330,10 @@ class _FeedProfileScreenState extends State<FeedProfileScreen> {
                           onPressed: _changingFollow ? null : _toggleFollow,
                           child: Text(
                             _changingFollow
-                                ? '처리 중…'
+                                ? context.tr('처리 중…')
                                 : profile['isFollowing'] == true
-                                ? '언팔로우'
-                                : '팔로우',
+                                ? context.tr('언팔로우')
+                                : context.tr('팔로우'),
                           ),
                         ),
                         if (_followError != null)
@@ -335,7 +350,7 @@ class _FeedProfileScreenState extends State<FeedProfileScreen> {
                         children: [
                           IconButton(
                             onPressed: () => setState(() => _selectedTab = 0),
-                            tooltip: '게시물',
+                            tooltip: context.tr('게시물'),
                             icon: Icon(
                               Icons.grid_view_outlined,
                               color: _selectedTab == 0
@@ -345,7 +360,7 @@ class _FeedProfileScreenState extends State<FeedProfileScreen> {
                           ),
                           IconButton(
                             onPressed: () => setState(() => _selectedTab = 1),
-                            tooltip: '루트',
+                            tooltip: context.tr('루트'),
                             icon: Icon(
                               Icons.map_outlined,
                               color: _selectedTab == 1
@@ -361,13 +376,15 @@ class _FeedProfileScreenState extends State<FeedProfileScreen> {
               ),
             ),
             if (profile != null && _selectedTab == 1)
-              const SliverToBoxAdapter(
-                child: Center(child: Text('프로필 루트 보기는 준비 중이에요.')),
+              SliverToBoxAdapter(
+                child: Center(child: Text(context.tr('프로필 루트 보기는 준비 중이에요.'))),
               ),
             if (profile != null && _selectedTab == 0) ...[
               if (!_ownProfile)
-                const SliverToBoxAdapter(
-                  child: Center(child: Text('이 사용자의 게시물 보기는 준비 중이에요.')),
+                SliverToBoxAdapter(
+                  child: Center(
+                    child: Text(context.tr('이 사용자의 게시물 보기는 준비 중이에요.')),
+                  ),
                 )
               else ...[
                 SliverPadding(
@@ -416,18 +433,20 @@ class _FeedProfileScreenState extends State<FeedProfileScreen> {
                           TextButton(
                             onPressed: () =>
                                 _loadPosts(more: _posts.isNotEmpty),
-                            child: Text('$_postsError 다시 시도'),
+                            child: Text(
+                              context.tr('{0} 다시 시도', {'0': _postsError}),
+                            ),
                           ),
                         if (!_loadingPosts &&
                             _postsError == null &&
                             _posts.isEmpty)
-                          const Text('아직 작성한 게시물이 없어요.'),
+                          Text(context.tr('아직 작성한 게시물이 없어요.')),
                         if (!_loadingPosts &&
                             _postsError == null &&
                             _cursor != null)
                           TextButton(
                             onPressed: () => _loadPosts(more: true),
-                            child: const Text('더 보기'),
+                            child: Text(context.tr('더 보기')),
                           ),
                       ],
                     ),

@@ -7,6 +7,7 @@ import '../../app/app_spacing.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/app_card.dart';
 import '../../shared/widgets/test_map_placeholder.dart';
+import '../../app/app_strings.dart';
 
 // TODO(route): 지금 쓰는 곳이 없는 화면. 내 루트 상세는 route_screen.dart의 RouteDetailSheet가 맡음. 남길지 지울지 팀 결정 후 정리
 class RouteDetailScreen extends StatelessWidget {
@@ -35,7 +36,7 @@ class RouteDetailScreen extends StatelessWidget {
   }) => showGeneralDialog<void>(
     context: context,
     barrierDismissible: true,
-    barrierLabel: '루트 상세 닫기',
+    barrierLabel: context.tr('루트 상세 닫기'),
     barrierColor: Colors.transparent,
     pageBuilder: (_, _, _) => RouteDetailScreen(
       title: title,
@@ -77,7 +78,7 @@ class RouteDetailScreen extends StatelessWidget {
                 IconButton.filled(
                   onPressed: () => Navigator.of(context).pop(),
                   icon: const Icon(Icons.close),
-                  tooltip: '닫기',
+                  tooltip: context.tr('닫기'),
                   style: IconButton.styleFrom(
                     backgroundColor: Colors.white,
                     foregroundColor: AppColors.primary,
@@ -118,24 +119,24 @@ class _RouteDetailCard extends StatelessWidget {
         Text(title, textAlign: TextAlign.center, style: textTheme.titleLarge),
         const SizedBox(height: AppSpacing.xxs),
         Text(
-          '$date · 오후 7:00',
+          context.tr('{0} · 오후 7:00', {'0': date}),
           textAlign: TextAlign.center,
           style: textTheme.bodySmall,
         ),
         const SizedBox(height: AppSpacing.md),
         Row(
           children: [
-            Expanded(child: _RouteStat(label: '거리', value: distance)),
-            Expanded(child: _RouteStat(label: '시간', value: duration)),
-            Expanded(child: _RouteStat(label: '페이스', value: pace)),
+            Expanded(child: _RouteStat(label: context.tr('거리'), value: distance)),
+            Expanded(child: _RouteStat(label: context.tr('시간'), value: duration)),
+            Expanded(child: _RouteStat(label: context.tr('페이스'), value: pace)),
           ],
         ),
         const SizedBox(height: AppSpacing.lg),
         AppButton(
-          label: '피드에 공유하기',
+          label: context.tr('피드에 공유하기'),
           icon: Icons.ios_share_outlined,
           onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('피드 공유 화면은 준비 중입니다.')),
+            SnackBar(content: Text(context.tr('피드 공유 화면은 준비 중입니다.'))),
           ),
           variant: AppButtonVariant.outlined,
         ),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/app_colors.dart';
 import '../../app/app_spacing.dart';
 import '../running/running_goal.dart';
+import '../../app/app_strings.dart';
 
 enum _GoalType { distance, duration }
 
@@ -34,7 +35,7 @@ class _RunningGoalDialogState extends State<RunningGoalDialog> {
 
   String get _formattedValue => _isDistance
       ? '${targetDistanceKm.toStringAsFixed(2)} km'
-      : '${targetDuration.inMinutes}분';
+      : context.tr('{0}분', {'0': targetDuration.inMinutes});
 
   void _setValue(double value) => setState(() {
     if (_isDistance) {
@@ -56,16 +57,22 @@ class _RunningGoalDialogState extends State<RunningGoalDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              '오늘의 목표',
+              context.tr('오늘의 목표'),
               style: Theme.of(context).textTheme.titleMedium,
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: AppSpacing.xl),
             Center(
               child: SegmentedButton<_GoalType>(
-                segments: const [
-                  ButtonSegment(value: _GoalType.distance, label: Text('거리')),
-                  ButtonSegment(value: _GoalType.duration, label: Text('시간')),
+                segments: [
+                  ButtonSegment(
+                    value: _GoalType.distance,
+                    label: Text(context.tr('거리')),
+                  ),
+                  ButtonSegment(
+                    value: _GoalType.duration,
+                    label: Text(context.tr('시간')),
+                  ),
                 ],
                 selected: {_type},
                 showSelectedIcon: false,
@@ -100,7 +107,9 @@ class _RunningGoalDialogState extends State<RunningGoalDialog> {
                         ),
                       ),
                       const SizedBox(height: AppSpacing.xs),
-                      Text(_isDistance ? '킬로미터' : '시간 · 분'),
+                      Text(
+                        _isDistance ? context.tr('킬로미터') : context.tr('시간 · 분'),
+                      ),
                     ],
                   ),
                 ),
@@ -110,7 +119,9 @@ class _RunningGoalDialogState extends State<RunningGoalDialog> {
             Row(
               children: [
                 IconButton.outlined(
-                  tooltip: _isDistance ? '목표 거리 줄이기' : '목표 시간 줄이기',
+                  tooltip: _isDistance
+                      ? context.tr('목표 거리 줄이기')
+                      : context.tr('목표 시간 줄이기'),
                   onPressed: _value > _minimum
                       ? () => _setValue(_value - _step)
                       : null,
@@ -124,13 +135,17 @@ class _RunningGoalDialogState extends State<RunningGoalDialog> {
                     divisions: _isDistance ? 99 : 59,
                     label: _formattedValue,
                     semanticFormatterCallback: (value) => _isDistance
-                        ? '${value.toStringAsFixed(2)} 킬로미터'
-                        : '${value.round()}분',
+                        ? context.tr('{0} 킬로미터', {
+                            '0': value.toStringAsFixed(2),
+                          })
+                        : context.tr('{0}분', {'0': value.round()}),
                     onChanged: _setValue,
                   ),
                 ),
                 IconButton.outlined(
-                  tooltip: _isDistance ? '목표 거리 늘리기' : '목표 시간 늘리기',
+                  tooltip: _isDistance
+                      ? context.tr('목표 거리 늘리기')
+                      : context.tr('목표 시간 늘리기'),
                   onPressed: _value < _maximum
                       ? () => _setValue(_value + _step)
                       : null,
@@ -140,7 +155,9 @@ class _RunningGoalDialogState extends State<RunningGoalDialog> {
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(
-              _isDistance ? '0.5~50km · 0.5km 단위' : '5분~5시간 · 5분 단위',
+              _isDistance
+                  ? context.tr('0.5~50km · 0.5km 단위')
+                  : context.tr('5분~5시간 · 5분 단위'),
               style: Theme.of(context).textTheme.bodySmall,
               textAlign: TextAlign.center,
             ),
@@ -158,12 +175,12 @@ class _RunningGoalDialogState extends State<RunningGoalDialog> {
                       ? RunningGoal.distance(targetDistanceKm)
                       : RunningGoal.duration(targetDuration),
                 ),
-                child: const Text('시작'),
+                child: Text(context.tr('시작')),
               ),
             ),
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('취소'),
+              child: Text(context.tr('취소')),
             ),
           ],
         ),

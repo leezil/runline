@@ -17,6 +17,7 @@ import 'running_history_test.dart' show historyFixture;
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:runline/app/app_preferences.dart';
 import 'package:runline/main.dart';
 import 'package:runline/shared/widgets/app_segmented.dart';
 
@@ -29,6 +30,30 @@ void main() {
 
     expect(find.text('로그인하기'), findsOneWidget);
     expect(find.text('이번 주 목표를 정해볼까요?'), findsOneWidget);
+  });
+
+  testWidgets('English language setting translates the app', (tester) async {
+    await AppPreferences.setLanguage(AppLanguage.en);
+    await tester.pumpWidget(const RunlineApp());
+    await tester.pumpAndSettle();
+
+    expect(find.text('Log in'), findsOneWidget);
+    expect(find.text('Set a goal for this week?'), findsOneWidget);
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('로그인하기'), findsNothing);
+  });
+
+  testWidgets('following the device picks Korean only for Korean phones', (
+    tester,
+  ) async {
+    tester.platformDispatcher.localesTestValue = const [Locale('fr', 'FR')];
+    await tester.pumpWidget(const RunlineApp());
+    await tester.pumpAndSettle();
+    expect(find.text('Log in'), findsOneWidget);
+
+    tester.platformDispatcher.localesTestValue = const [Locale('ko', 'KR')];
+    await tester.pumpAndSettle();
+    expect(find.text('로그인하기'), findsOneWidget);
   });
 
   for (final tab in ['피드', '클럽']) {
@@ -83,12 +108,18 @@ void main() {
     await tester.pumpWidget(const RunlineApp());
     await tester.pumpAndSettle();
     await tester.tap(
-      find.descendant(of: find.byType(NavigationBar), matching: find.text('활동')),
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('활동'),
+      ),
     );
     await tester.pumpAndSettle();
     // 기간 선택 (시안 15: 주/월/년 세그먼트, 기본 월)
     final segments = find.byWidgetPredicate((w) => w is AppSegmented);
-    expect(find.descendant(of: segments, matching: find.text('주')), findsOneWidget);
+    expect(
+      find.descendant(of: segments, matching: find.text('주')),
+      findsOneWidget,
+    );
     await tester.tap(find.descendant(of: segments, matching: find.text('월')));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(

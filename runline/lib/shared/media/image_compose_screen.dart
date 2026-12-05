@@ -15,6 +15,7 @@ import 'image_optimizer.dart';
 import 'image_picker_field.dart';
 import 'runline_api.dart';
 import 'runline_image.dart';
+import '../../app/app_strings.dart';
 
 enum ImageComposeKind { feed }
 
@@ -110,11 +111,11 @@ class _ImageComposeScreenState extends State<ImageComposeScreen> {
     if (body.runes.length > 2000 ||
         body.contains('\u0000') ||
         (body.isEmpty && _images.isEmpty && _existingMedia.isEmpty)) {
-      setState(() => _error = '내용(최대 2,000자) 또는 사진을 추가해주세요.');
+      setState(() => _error = context.tr('내용(최대 2,000자) 또는 사진을 추가해주세요.'));
       return;
     }
     if (_images.length + _existingMedia.length > 4) {
-      setState(() => _error = '사진은 최대 4장까지 첨부할 수 있어요.');
+      setState(() => _error = context.tr('사진은 최대 4장까지 첨부할 수 있어요.'));
       return;
     }
     setState(() {
@@ -156,8 +157,8 @@ class _ImageComposeScreenState extends State<ImageComposeScreen> {
       if (_current(api)) {
         setState(
           () => _error = error is RunlineApiException
-              ? error.message
-              : '저장하지 못했어요. 다시 시도해주세요.',
+              ? tr(error.message)
+              : context.tr('저장하지 못했어요. 다시 시도해주세요.'),
         );
       }
     } finally {
@@ -165,7 +166,12 @@ class _ImageComposeScreenState extends State<ImageComposeScreen> {
     }
   }
 
-  static const _tags = ['#그림러닝', '#서울숲', '#하트챌린지', '#오운완'];
+  static List<String> get _tags => [
+    tr('#그림러닝'),
+    tr('#서울숲'),
+    tr('#하트챌린지'),
+    tr('#오운완'),
+  ];
 
   final _picker = GlobalKey<UploadImagePickerState>();
   late final Future<List<RunningRecord>> _records = RunningHistory.open()
@@ -178,7 +184,7 @@ class _ImageComposeScreenState extends State<ImageComposeScreen> {
     final name = _editing
         ? (widget.post!['author']?['nickname'] as String?)
         : _myName;
-    return name == null || name.trim().isEmpty ? '나' : name;
+    return name == null || name.trim().isEmpty ? context.tr('나') : name;
   }
 
   Future<void> _loadMyName() async {
@@ -315,7 +321,11 @@ class _ImageComposeScreenState extends State<ImageComposeScreen> {
                       ),
                     ),
                     Text(
-                      '${date.month}월 ${date.day}일 · ${(record.distanceMeters / 1000).toStringAsFixed(1)}km',
+                      context.tr('{0}월 {1}일 · {2}km', {
+                        '0': date.month,
+                        '1': date.day,
+                        '2': (record.distanceMeters / 1000).toStringAsFixed(1),
+                      }),
                       maxLines: 1,
                       style: TextStyle(color: t.secondary, fontSize: 12),
                     ),
@@ -344,7 +354,7 @@ class _ImageComposeScreenState extends State<ImageComposeScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Text(
-                '러닝 기록 붙이기',
+                context.tr('러닝 기록 붙이기'),
                 style: TextStyle(
                   color: t.label,
                   fontSize: 15,
@@ -400,7 +410,7 @@ class _ImageComposeScreenState extends State<ImageComposeScreen> {
                 child: Center(
                   widthFactor: 1,
                   child: IconButton(
-                    tooltip: '작성 취소',
+                    tooltip: context.tr('작성 취소'),
                     onPressed: () => Navigator.of(context).maybePop(),
                     style: IconButton.styleFrom(
                       backgroundColor: t.fill,
@@ -416,7 +426,7 @@ class _ImageComposeScreenState extends State<ImageComposeScreen> {
                 ),
               ),
               title: Text(
-                _editing ? '게시글 수정' : '새 글',
+                _editing ? context.tr('게시글 수정') : context.tr('새 글'),
                 style: TextStyle(
                   color: t.label,
                   fontSize: 17,
@@ -446,7 +456,9 @@ class _ImageComposeScreenState extends State<ImageComposeScreen> {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    child: Text(_editing ? '저장' : '올리기'),
+                    child: Text(
+                      _editing ? context.tr('저장') : context.tr('올리기'),
+                    ),
                   ),
                 ),
               ],
@@ -456,9 +468,11 @@ class _ImageComposeScreenState extends State<ImageComposeScreen> {
               ),
             ),
             body: _accountChanged || !_api.session.isSignedIn
-                ? const Center(child: Text('계정이 변경되었어요. 돌아간 뒤 다시 시도해주세요.'))
+                ? Center(
+                    child: Text(context.tr('계정이 변경되었어요. 돌아간 뒤 다시 시도해주세요.')),
+                  )
                 : !_canEdit
-                ? const Center(child: Text('본인의 게시글만 수정할 수 있어요.'))
+                ? Center(child: Text(context.tr('본인의 게시글만 수정할 수 있어요.')))
                 : SingleChildScrollView(
                     padding: const EdgeInsets.only(top: 16, bottom: 40),
                     child: Column(
@@ -496,9 +510,18 @@ class _ImageComposeScreenState extends State<ImageComposeScreen> {
                                       spacing: 6,
                                       runSpacing: 6,
                                       children: [
-                                        _scopeChip('전체 공개', selected: true),
-                                        _scopeChip('팔로워', selected: false),
-                                        _scopeChip('클럽 멤버', selected: false),
+                                        _scopeChip(
+                                          context.tr('전체 공개'),
+                                          selected: true,
+                                        ),
+                                        _scopeChip(
+                                          context.tr('팔로워'),
+                                          selected: false,
+                                        ),
+                                        _scopeChip(
+                                          context.tr('클럽 멤버'),
+                                          selected: false,
+                                        ),
                                       ],
                                     ),
                                   ],
@@ -517,7 +540,7 @@ class _ImageComposeScreenState extends State<ImageComposeScreen> {
                             maxLength: 2000,
                             style: TextStyle(color: t.label, fontSize: 17),
                             decoration: InputDecoration(
-                              hintText: '오늘 달린 길은 어땠나요?',
+                              hintText: context.tr('오늘 달린 길은 어땠나요?'),
                               hintStyle: TextStyle(
                                 color: t.secondary,
                                 fontSize: 17,
@@ -622,7 +645,7 @@ class _ImageComposeScreenState extends State<ImageComposeScreen> {
                                           top: 0,
                                           right: 0,
                                           child: IconButton.filledTonal(
-                                            tooltip: '첨부 사진 삭제',
+                                            tooltip: context.tr('첨부 사진 삭제'),
                                             onPressed: _saving || _preparing
                                                 ? null
                                                 : () => setState(
@@ -669,7 +692,7 @@ class _ImageComposeScreenState extends State<ImageComposeScreen> {
                             runSpacing: 8,
                             children: [
                               _pill(
-                                '사진 추가',
+                                context.tr('사진 추가'),
                                 RunlineIcons.camera,
                                 _saving || _preparing
                                     ? null
@@ -677,7 +700,7 @@ class _ImageComposeScreenState extends State<ImageComposeScreen> {
                               ),
                               // TODO(feed): 장소 태그 (시안 22)
                               _pill(
-                                '장소',
+                                context.tr('장소'),
                                 RunlineIcons.pin,
                                 () => showComingSoon(context),
                               ),

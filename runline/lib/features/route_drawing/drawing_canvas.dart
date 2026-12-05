@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../app/app_spacing.dart';
 import '../../app/runline_tokens.dart';
 import 'drawing_controller.dart';
+import '../../app/app_strings.dart';
 
 class DrawingCanvas extends StatelessWidget {
   const DrawingCanvas({super.key, required this.controller});
@@ -21,7 +22,7 @@ class DrawingCanvas extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     return Semantics(
-      label: '루트 그리기 캔버스',
+      label: context.tr('루트 그리기 캔버스'),
       child: Container(
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(

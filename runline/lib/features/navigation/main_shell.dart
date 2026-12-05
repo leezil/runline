@@ -14,6 +14,7 @@ import '../route/route_screen.dart';
 import '../running/history/running_history_repository.dart';
 import '../../shared/widgets/runline_icon.dart';
 import 'login_required_dialog.dart';
+import '../../app/app_strings.dart';
 
 class MainShell extends StatefulWidget {
   const MainShell({super.key, this.authentication});
@@ -126,7 +127,7 @@ class _MainShellState extends State<MainShell> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('로그인에 연결할 수 없습니다. 다시 시도해 주세요.')),
+          SnackBar(content: Text(context.tr('로그인에 연결할 수 없습니다. 다시 시도해 주세요.'))),
         );
       }
     } finally {
@@ -142,7 +143,7 @@ class _MainShellState extends State<MainShell> {
     setState(() => _hasSession = true);
     ScaffoldMessenger.of(context).showSnackBar(
       // 닉네임은 홈에 없어서 시안의 "OO님," 없이 안내 (TODO 03_home 닉네임과 같은 이유)
-      const SnackBar(content: Text('카카오 계정으로 로그인했어요')),
+      SnackBar(content: Text(context.tr('카카오 계정으로 로그인했어요'))),
     );
   }
 
@@ -162,12 +163,12 @@ class _MainShellState extends State<MainShell> {
         label: label,
       );
 
-  static final _destinations = [
-    _destination(RunlineIcons.map, '루트'),
-    _destination(RunlineIcons.chart, '활동'),
-    _destination(RunlineIcons.home, '홈'),
-    _destination(RunlineIcons.club, '클럽'),
-    _destination(RunlineIcons.feed, '피드'),
+  static List<NavigationDestination> _destinations(BuildContext context) => [
+    _destination(RunlineIcons.map, context.tr('루트')),
+    _destination(RunlineIcons.chart, context.tr('활동')),
+    _destination(RunlineIcons.home, context.tr('홈')),
+    _destination(RunlineIcons.club, context.tr('클럽')),
+    _destination(RunlineIcons.feed, context.tr('피드')),
   ];
 
   /// 상태바 영역까지 이어지는 배경. 리디자인된 탭은 흰 배경(bg), 나머지는 기존 회색(grouped).
@@ -216,7 +217,7 @@ class _MainShellState extends State<MainShell> {
               selectedIndex: _currentIndex,
               onDestinationSelected: _selectTab,
               labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-              destinations: _destinations,
+              destinations: _destinations(context),
             ),
           ),
         ),

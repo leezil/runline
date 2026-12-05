@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../app/app_strings.dart';
+
 class RunningMapSheet extends StatefulWidget {
   const RunningMapSheet({
     super.key,
@@ -47,11 +49,13 @@ class _RunningMapSheetState extends State<RunningMapSheet> {
       final maxHeight = usableHeight * 0.78;
       final expanded = _expanded || !widget.collapsible;
       final compactActions = expanded ? null : widget.compactActions;
-      final label = _expanded ? '러닝 기록 접기' : '러닝 기록 펼치기';
+      final label = _expanded
+          ? context.tr('러닝 기록 접기')
+          : context.tr('러닝 기록 펼치기');
       final metrics = _RunningMetrics([
-        ('거리', widget.distance),
-        ('시간', widget.elapsed),
-        ('평균 페이스', widget.pace),
+        (context.tr('거리'), widget.distance),
+        (context.tr('시간'), widget.elapsed),
+        (context.tr('평균 페이스'), widget.pace),
       ], compact: compactActions != null);
       final content = Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -61,7 +65,11 @@ class _RunningMapSheetState extends State<RunningMapSheet> {
             metrics,
             if (expanded) ...[
               const SizedBox(height: 8),
-              const _RunningMetrics([('칼로리', '—'), ('고도', '—'), ('BPM', '—')]),
+              _RunningMetrics([
+                (context.tr('칼로리'), '—'),
+                (context.tr('고도'), '—'),
+                ('BPM', '—'),
+              ]),
               const SizedBox(height: 12),
               widget.details,
             ],

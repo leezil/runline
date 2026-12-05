@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'facility.dart';
 import 'facility_controller.dart';
+import '../../app/app_strings.dart';
 
 class FacilityControls extends StatelessWidget {
   const FacilityControls({super.key, required this.controller});
@@ -19,7 +20,7 @@ class FacilityControls extends StatelessWidget {
             value: controller.types.contains(type),
             closeOnActivate: false,
             onChanged: (_) => controller.toggle(type),
-            child: Text(type.label),
+            child: Text(context.tr(type.label)),
           ),
         if (controller.loading || controller.message != null)
           SizedBox(
@@ -37,13 +38,13 @@ class FacilityControls extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            message,
+                            context.tr(message),
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ),
                         IconButton(
                           onPressed: controller.retry,
-                          tooltip: '시설 다시 조회',
+                          tooltip: context.tr('시설 다시 조회'),
                           icon: const Icon(Icons.refresh, size: 18),
                         ),
                       ],
@@ -58,7 +59,7 @@ class FacilityControls extends StatelessWidget {
         shape: const CircleBorder(),
         elevation: 2,
         child: IconButton(
-          tooltip: '지도 표시',
+          tooltip: context.tr('지도 표시'),
           isSelected: menu.isOpen,
           onPressed: () => menu.isOpen ? menu.close() : menu.open(),
           icon: Badge.count(
@@ -85,7 +86,9 @@ void showFacilityDetails(BuildContext context, Facility facility) {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                facility.name.isEmpty ? facility.type.label : facility.name,
+                facility.name.isEmpty
+                    ? context.tr(facility.type.label)
+                    : facility.name,
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: 12),
@@ -93,16 +96,16 @@ void showFacilityDetails(BuildContext context, Facility facility) {
               const SizedBox(height: 8),
               Text(
                 facility.description.isEmpty
-                    ? '상세 정보가 제공되지 않았습니다.'
+                    ? context.tr('상세 정보가 제공되지 않았습니다.')
                     : facility.description,
               ),
               if (facility.type == FacilityType.toilet &&
                   facility.coordinateSource != 'source')
-                const Text('주소로 변환한 위치로 실제 입구와 차이가 있을 수 있습니다.'),
+                Text(context.tr('주소로 변환한 위치로 실제 입구와 차이가 있을 수 있습니다.')),
               if (facility.sourceDate != null)
-                Text('데이터 기준일 ${facility.sourceDate}'),
+                Text(context.tr('데이터 기준일 {0}', {'0': facility.sourceDate})),
               const SizedBox(height: 8),
-              const Text('출처 · 행정안전부 공공데이터'),
+              Text(context.tr('출처 · 행정안전부 공공데이터')),
             ],
           ),
         ),

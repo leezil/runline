@@ -23,6 +23,7 @@ import 'history/running_history_repository.dart';
 import 'history/running_record.dart';
 import 'history/running_session_recorder.dart';
 import 'history/running_record_detail_screen.dart';
+import '../../app/app_strings.dart';
 
 class RunningScreen extends StatefulWidget {
   const RunningScreen({
@@ -95,18 +96,18 @@ class _RunningScreenState extends State<RunningScreen>
           context: context,
           barrierDismissible: false,
           builder: (context) => AlertDialog(
-            title: const Text('미완료 러닝'),
-            content: const Text(
-              '저장된 러닝을 이어서 진행할까요? 복구 후 재개를 누르면 GPS를 다시 확인합니다.',
+            title: Text(context.tr('미완료 러닝')),
+            content: Text(
+              context.tr('저장된 러닝을 이어서 진행할까요? 복구 후 재개를 누르면 GPS를 다시 확인합니다.'),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('새 러닝'),
+                child: Text(context.tr('새 러닝')),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('이어서 진행'),
+                child: Text(context.tr('이어서 진행')),
               ),
             ],
           ),
@@ -183,7 +184,7 @@ class _RunningScreenState extends State<RunningScreen>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  '러닝을 그만할까요?',
+                  context.tr('러닝을 그만할까요?'),
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: t.label,
@@ -206,7 +207,7 @@ class _RunningScreenState extends State<RunningScreen>
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  child: const Text('계속 달리기'),
+                  child: Text(context.tr('계속 달리기')),
                 ),
                 const SizedBox(height: 8),
                 TextButton(
@@ -216,7 +217,7 @@ class _RunningScreenState extends State<RunningScreen>
                     minimumSize: const Size.fromHeight(50),
                     textStyle: const TextStyle(fontSize: 17),
                   ),
-                  child: const Text('나가기'),
+                  child: Text(context.tr('나가기')),
                 ),
               ],
             ),
@@ -265,8 +266,12 @@ class _RunningScreenState extends State<RunningScreen>
   }
 
   String _goalLabel(RunningGoal goal) => switch (goal) {
-    DistanceGoal(:final distanceKm) => '오늘 목표 · ${_km(distanceKm)}',
-    DurationGoal(:final duration) => '오늘 목표 · ${duration.inMinutes}분',
+    DistanceGoal(:final distanceKm) => context.tr('오늘 목표 · {0}', {
+      '0': _km(distanceKm),
+    }),
+    DurationGoal(:final duration) => context.tr('오늘 목표 · {0}분', {
+      '0': duration.inMinutes,
+    }),
   };
 
   /// 5 → "5km", 6.2 → "6.2km" (시안 표기).
@@ -298,21 +303,30 @@ class _RunningScreenState extends State<RunningScreen>
     final RunningGoalProgress? progress = nav != null
         ? RunningGoalProgress(
             value: nav.progress,
-            remaining:
-                '남은 거리 ${(nav.remainingMeters / 1000).toStringAsFixed(2)}km',
+            remaining: context.tr('남은 거리 {0}km', {
+              '0': (nav.remainingMeters / 1000).toStringAsFixed(2),
+            }),
             reached: nav.completed,
           )
         : switch (goal) {
             DistanceGoal(:final distanceKm) => RunningGoalProgress(
               value: _run.goalProgress,
-              remaining:
-                  '남은 거리 ${math.max(0, distanceKm - _run.measurement.distanceMeters / 1000).toStringAsFixed(2)}km',
+              remaining: context.tr('남은 거리 {0}km', {
+                '0': math
+                    .max(0, distanceKm - _run.measurement.distanceMeters / 1000)
+                    .toStringAsFixed(2),
+              }),
               reached: _run.goalProgress >= 1,
             ),
             DurationGoal(:final duration) => RunningGoalProgress(
               value: _run.goalProgress,
-              remaining:
-                  '남은 시간 ${_clock(duration > _timer.elapsed ? duration - _timer.elapsed : Duration.zero)}',
+              remaining: context.tr('남은 시간 {0}', {
+                '0': _clock(
+                  duration > _timer.elapsed
+                      ? duration - _timer.elapsed
+                      : Duration.zero,
+                ),
+              }),
               reached: _run.goalProgress >= 1,
             ),
             null => null,
@@ -323,7 +337,9 @@ class _RunningScreenState extends State<RunningScreen>
       // 목표 러닝: 종료는 길게 눌러야 하고, 달리는 중에는 일시정지 버튼을 길게 눌러도 끝난다.
       controls = RunningControls(
         running: active,
-        toggleLabel: active ? '일시정지' : (ready ? '다시 시작' : '재개'),
+        toggleLabel: active
+            ? context.tr('일시정지')
+            : (ready ? context.tr('다시 시작') : context.tr('재개')),
         onToggle: active
             ? _run.pause
             : _loadingHistory || _run.preparing
@@ -331,16 +347,16 @@ class _RunningScreenState extends State<RunningScreen>
             : _run.startOrResume,
         onToggleLongPress: active ? _finish : null,
         onFinishLongPress: _loadingHistory ? null : _finish,
-        finishHint: '종료하려면 길게 눌러주세요',
+        finishHint: context.tr('종료하려면 길게 눌러주세요'),
       );
     } else {
       final toggleDisabled = _run.preparing || _loadingHistory;
       controls = RunningControls(
         running: active,
         toggleLabel: switch (status) {
-          RunningStatus.ready => '다시 시작',
-          RunningStatus.paused => '재개',
-          _ => '일시정지',
+          RunningStatus.ready => context.tr('다시 시작'),
+          RunningStatus.paused => context.tr('재개'),
+          _ => context.tr('일시정지'),
         },
         onToggle: toggleDisabled
             ? null
@@ -360,9 +376,9 @@ class _RunningScreenState extends State<RunningScreen>
       final t = context.tokens;
       return RouteRunningDashboard(
         status: switch (status) {
-          RunningStatus.running => '러닝 중',
-          RunningStatus.paused => '일시정지',
-          _ => '러닝 시작 준비',
+          RunningStatus.running => context.tr('러닝 중'),
+          RunningStatus.paused => context.tr('일시정지'),
+          _ => context.tr('러닝 시작 준비'),
         },
         statusColor: switch (status) {
           RunningStatus.running => t.tint,
@@ -386,7 +402,9 @@ class _RunningScreenState extends State<RunningScreen>
           FacilityControls(controller: _facilities),
           RouteMapButton(
             key: const Key('recenter-location'),
-            tooltip: _following ? '현재 위치 추적 중' : '현재 위치로 돌아가기',
+            tooltip: _following
+                ? context.tr('현재 위치 추적 중')
+                : context.tr('현재 위치로 돌아가기'),
             icon: RunlineIcons.location,
             selected: _following,
             onPressed: _run.currentPosition == null
@@ -403,9 +421,9 @@ class _RunningScreenState extends State<RunningScreen>
 
     return RunningDashboard(
       status: switch (status) {
-        RunningStatus.running => '러닝 중',
-        RunningStatus.paused => '일시정지',
-        _ => '러닝 시작 준비',
+        RunningStatus.running => context.tr('러닝 중'),
+        RunningStatus.paused => context.tr('일시정지'),
+        _ => context.tr('러닝 시작 준비'),
       },
       statusColor: switch (status) {
         RunningStatus.running => RunlinePalette.accent,
@@ -419,7 +437,7 @@ class _RunningScreenState extends State<RunningScreen>
             )
           : goal != null
           ? Text(_goalLabel(goal), key: const Key('running-goal-label'))
-          : const Text('자유 러닝', key: Key('running-mode')),
+          : Text(context.tr('자유 러닝'), key: Key('running-mode')),
       gpsStatus: gpsStatus,
       distanceKm: distanceKm,
       elapsed: _timer.formattedElapsed,
@@ -444,16 +462,19 @@ class _RunningScreenState extends State<RunningScreen>
     children: [
       Text(
         !nav.passageReliable && _timer.status == RunningStatus.running
-            ? '정확한 GPS 신호를 기다리고 있어요. 코스 통과 판정을 잠시 미뤄요.'
+            ? context.tr('정확한 GPS 신호를 기다리고 있어요. 코스 통과 판정을 잠시 미뤄요.')
             : nav.offRoute
-            ? '추천 코스를 벗어났어요. 핑크 코스로 돌아가세요.'
+            ? context.tr('추천 코스를 벗어났어요. 핑크 코스로 돌아가세요.')
             : nav.completed
-            ? '코스를 완주했어요.'
-            : '코스 시작점에서 순서대로 달려주세요. 주황 화살표가 다음 방향이에요.',
+            ? context.tr('코스를 완주했어요.')
+            : context.tr('코스 시작점에서 순서대로 달려주세요. 주황 화살표가 다음 방향이에요.'),
         key: const Key('route-guidance'),
       ),
       Text(
-        '코스 통과 ${(nav.passedMeters / 1000).toStringAsFixed(2)}km · 남은 코스 ${(nav.remainingMeters / 1000).toStringAsFixed(2)}km',
+        context.tr('코스 통과 {0}km · 남은 코스 {1}km', {
+          '0': (nav.passedMeters / 1000).toStringAsFixed(2),
+          '1': (nav.remainingMeters / 1000).toStringAsFixed(2),
+        }),
         key: const Key('course-distances'),
       ),
     ],
@@ -462,7 +483,10 @@ class _RunningScreenState extends State<RunningScreen>
   /// 저장 확인 중·저장 실패 안내 (러닝 중 화면 공용).
   List<Widget> _notices({Color sub = RunningColors.sub}) => [
     if (_loadingHistory)
-      Text('저장된 러닝 확인 중', style: TextStyle(color: sub, fontSize: 13)),
+      Text(
+        context.tr('저장된 러닝 확인 중'),
+        style: TextStyle(color: sub, fontSize: 13),
+      ),
     if (_storageError)
       Container(
         padding: const EdgeInsets.fromLTRB(
@@ -477,9 +501,9 @@ class _RunningScreenState extends State<RunningScreen>
         ),
         child: Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Text(
-                '기록을 저장하지 못했어요. 저장 공간과 브라우저 설정을 확인해주세요.',
+                context.tr('기록을 저장하지 못했어요. 저장 공간과 브라우저 설정을 확인해주세요.'),
                 key: Key('running-storage-error'),
                 style: TextStyle(
                   color: RunlinePalette.darkWarnText,
@@ -492,7 +516,7 @@ class _RunningScreenState extends State<RunningScreen>
               style: TextButton.styleFrom(
                 foregroundColor: RunlinePalette.darkWarnText,
               ),
-              child: const Text('저장 다시 시도'),
+              child: Text(context.tr('저장 다시 시도')),
             ),
           ],
         ),
@@ -506,7 +530,7 @@ class _RunningScreenState extends State<RunningScreen>
       final nav = _run.navigation;
       final finished = _timer.status == RunningStatus.finished;
       final mapView = Semantics(
-        label: '러닝 지도',
+        label: context.tr('러닝 지도'),
         child: RunlineMapView(
           facilities: _facilities.items,
           onBoundsChanged: _facilities.updateBounds,
@@ -546,7 +570,9 @@ class _RunningScreenState extends State<RunningScreen>
                 FloatingActionButton.small(
                   heroTag: 'running-location',
                   key: const Key('recenter-location'),
-                  tooltip: _following ? '현재 위치 추적 중' : '현재 위치로 돌아가기',
+                  tooltip: _following
+                      ? context.tr('현재 위치 추적 중')
+                      : context.tr('현재 위치로 돌아가기'),
                   onPressed: _run.currentPosition == null
                       ? null
                       : () => setState(() {
@@ -563,15 +589,19 @@ class _RunningScreenState extends State<RunningScreen>
         ],
       );
       final gpsMessage = switch (_run.gpsStatus) {
-        GpsStatus.connecting => 'GPS 연결 중',
-        GpsStatus.tracking => '위치 측정 중',
-        GpsStatus.weak => 'GPS 신호가 약합니다. 열린 공간에서 신호를 확인해주세요.',
-        GpsStatus.denied => '위치 권한이 필요합니다. 허용 후 다시 시작해주세요.',
-        GpsStatus.deniedForever => '위치 권한이 차단되었습니다. 앱 또는 브라우저 설정에서 허용해주세요.',
-        GpsStatus.serviceDisabled => '위치 서비스를 켜주세요.',
-        GpsStatus.unavailable => '위치를 사용할 수 없습니다. 지원 환경과 연결을 확인해주세요.',
-        GpsStatus.paused => 'GPS 측정 일시정지',
-        GpsStatus.finished => 'GPS 측정 종료',
+        GpsStatus.connecting => context.tr('GPS 연결 중'),
+        GpsStatus.tracking => context.tr('위치 측정 중'),
+        GpsStatus.weak => context.tr('GPS 신호가 약합니다. 열린 공간에서 신호를 확인해주세요.'),
+        GpsStatus.denied => context.tr('위치 권한이 필요합니다. 허용 후 다시 시작해주세요.'),
+        GpsStatus.deniedForever => context.tr(
+          '위치 권한이 차단되었습니다. 앱 또는 브라우저 설정에서 허용해주세요.',
+        ),
+        GpsStatus.serviceDisabled => context.tr('위치 서비스를 켜주세요.'),
+        GpsStatus.unavailable => context.tr(
+          '위치를 사용할 수 없습니다. 지원 환경과 연결을 확인해주세요.',
+        ),
+        GpsStatus.paused => context.tr('GPS 측정 일시정지'),
+        GpsStatus.finished => context.tr('GPS 측정 종료'),
       };
       if (!finished) {
         // 시스템 뒤로가기는 확인 시트를 먼저 띄운다. "나가기"는 예전 뒤로가기와 같이
@@ -609,50 +639,59 @@ class _RunningScreenState extends State<RunningScreen>
         children: [
           Text(
             nav != null
-                ? '추천 경로 러닝 · ${_route!.name} · ${_route!.distanceKm.toStringAsFixed(2)} km'
-                : '자유 러닝',
+                ? context.tr('추천 경로 러닝 · {0} · {1} km', {
+                    '0': _route!.name,
+                    '1': _route!.distanceKm.toStringAsFixed(2),
+                  })
+                : context.tr('자유 러닝'),
             key: const Key('running-mode'),
           ),
           Text(
             nav != null
-                ? '진한 핑크: 달린 길 / 연한 핑크: 루트 · 주황 화살표: 진행 방향'
-                : '진한 핑크: 달린 길 · 청록 마커: 현재 위치',
+                ? context.tr('진한 핑크: 달린 길 / 연한 핑크: 루트 · 주황 화살표: 진행 방향')
+                : context.tr('진한 핑크: 달린 길 · 청록 마커: 현재 위치'),
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodySmall,
           ),
-          if (_loadingHistory) const Text('저장된 러닝 확인 중'),
+          if (_loadingHistory) Text(context.tr('저장된 러닝 확인 중')),
           if (_storageError)
-            const Text(
-              '기록을 저장하지 못했습니다. 저장 공간과 브라우저 설정을 확인해주세요.',
+            Text(
+              context.tr('기록을 저장하지 못했습니다. 저장 공간과 브라우저 설정을 확인해주세요.'),
               key: Key('running-storage-error'),
               textAlign: TextAlign.center,
             ),
           if (_storageError)
             TextButton(
               onPressed: _retryingStorage ? null : _retryStorage,
-              child: const Text('저장 다시 시도'),
+              child: Text(context.tr('저장 다시 시도')),
             ),
           gpsStatus,
           if (nav != null) ...[
             Text(
               !nav.passageReliable && _timer.status == RunningStatus.running
-                  ? '정확한 GPS 신호를 기다리고 있습니다. 코스 통과 판정을 보류합니다.'
+                  ? context.tr('정확한 GPS 신호를 기다리고 있습니다. 코스 통과 판정을 보류합니다.')
                   : nav.offRoute
-                  ? '추천 코스를 벗어났습니다. 핑크 코스로 돌아가세요.'
+                  ? context.tr('추천 코스를 벗어났습니다. 핑크 코스로 돌아가세요.')
                   : nav.completed
-                  ? '코스를 완주했습니다.'
-                  : '코스 시작점에서 순서대로 진행하세요. 주황 화살표로 다음 방향을 확인하세요.',
+                  ? context.tr('코스를 완주했습니다.')
+                  : context.tr('코스 시작점에서 순서대로 진행하세요. 주황 화살표로 다음 방향을 확인하세요.'),
               key: const Key('route-guidance'),
               textAlign: TextAlign.center,
             ),
             Text(
-              '코스 통과 ${(nav.passedMeters / 1000).toStringAsFixed(2)} km · 미통과 ${(nav.remainingMeters / 1000).toStringAsFixed(2)} km',
+              context.tr('코스 통과 {0} km · 미통과 {1} km', {
+                '0': (nav.passedMeters / 1000).toStringAsFixed(2),
+                '1': (nav.remainingMeters / 1000).toStringAsFixed(2),
+              }),
               key: const Key('course-distances'),
             ),
             Text(
               nav.matchedMeters == null
-                  ? '코스상 현재 위치 확인 중'
-                  : '코스상 현재 위치 ${(nav.matchedMeters! / 1000).toStringAsFixed(2)} / ${(nav.totalMeters / 1000).toStringAsFixed(2)} km',
+                  ? context.tr('코스상 현재 위치 확인 중')
+                  : context.tr('코스상 현재 위치 {0} / {1} km', {
+                      '0': (nav.matchedMeters! / 1000).toStringAsFixed(2),
+                      '1': (nav.totalMeters / 1000).toStringAsFixed(2),
+                    }),
               key: const Key('course-position'),
             ),
             LinearProgressIndicator(
@@ -662,10 +701,13 @@ class _RunningScreenState extends State<RunningScreen>
           ],
           if (_run.goal case final goal?) ...[
             Text(switch (goal) {
-              DistanceGoal(:final distanceKm) =>
-                '목표 ${distanceKm.toStringAsFixed(2)} km',
-              DurationGoal(:final duration) =>
-                '목표 ${duration.inMinutes.toString().padLeft(2, '0')}:${(duration.inSeconds % 60).toString().padLeft(2, '0')}',
+              DistanceGoal(:final distanceKm) => context.tr('목표 {0} km', {
+                '0': distanceKm.toStringAsFixed(2),
+              }),
+              DurationGoal(:final duration) => context.tr('목표 {0}:{1}', {
+                '0': duration.inMinutes.toString().padLeft(2, '0'),
+                '1': (duration.inSeconds % 60).toString().padLeft(2, '0'),
+              }),
             }, key: const Key('running-goal-label')),
             // Route runs use geometric passage progress, never total GPS distance.
             LinearProgressIndicator(
@@ -693,13 +735,13 @@ class _RunningScreenState extends State<RunningScreen>
                             ),
                           ),
                         ),
-                  child: const Text('기록 상세'),
+                  child: Text(context.tr('기록 상세')),
                 ),
               ),
             Expanded(
               child: FilledButton(
                 onPressed: _saving ? null : _returnHome,
-                child: const Text('확인'),
+                child: Text(context.tr('확인')),
               ),
             ),
           ],
@@ -719,10 +761,10 @@ class _RunningScreenState extends State<RunningScreen>
       final screen = Scaffold(
         appBar: AppBar(
           title: Text(switch (_timer.status) {
-            RunningStatus.ready => '러닝 시작 준비',
-            RunningStatus.paused => '러닝 일시정지',
-            RunningStatus.finished => '러닝 결과',
-            RunningStatus.running => '러닝 진행 중',
+            RunningStatus.ready => context.tr('러닝 시작 준비'),
+            RunningStatus.paused => context.tr('러닝 일시정지'),
+            RunningStatus.finished => context.tr('러닝 결과'),
+            RunningStatus.running => context.tr('러닝 진행 중'),
           }),
         ),
         body: SafeArea(top: false, child: sheet),

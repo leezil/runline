@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../shared/media/runline_api.dart';
 import 'club_ui.dart';
+import '../../app/app_strings.dart';
 
 class ClubRunEditorScreen extends StatefulWidget {
   const ClubRunEditorScreen({
@@ -125,16 +126,16 @@ class _ClubRunEditorScreenState extends State<ClubRunEditorScreen> {
         body.containsKey('registrationClosesAt');
     String? issue;
     if (!_end.isAfter(_start)) {
-      issue = '종료 시간은 시작 시간 이후로 선택해주세요.';
+      issue = context.tr('종료 시간은 시작 시간 이후로 선택해주세요.');
     } else if (_deadline.isAfter(_start)) {
-      issue = '모집 마감은 시작 시간 이전으로 선택해주세요.';
+      issue = context.tr('모집 마감은 시작 시간 이전으로 선택해주세요.');
     } else if (scheduleChanged &&
         (!_start.isAfter(DateTime.now()) ||
             !_deadline.isAfter(DateTime.now()))) {
-      issue = '시작 시간과 모집 마감은 현재 시간 이후로 선택해주세요.';
+      issue = context.tr('시작 시간과 모집 마감은 현재 시간 이후로 선택해주세요.');
     } else if (original != null &&
         int.parse(_capacity.text) < (original['participant_count'] as int)) {
-      issue = '정원은 현재 참가 인원보다 적게 설정할 수 없어요.';
+      issue = context.tr('정원은 현재 참가 인원보다 적게 설정할 수 없어요.');
     }
     if (issue != null) {
       setState(() => _error = issue);
@@ -167,7 +168,9 @@ class _ClubRunEditorScreenState extends State<ClubRunEditorScreen> {
     canPop: !_saving,
     child: Scaffold(
       appBar: AppBar(
-        title: Text(widget.run == null ? '클럽 러닝 만들기' : '클럽 러닝 수정'),
+        title: Text(
+          widget.run == null ? context.tr('클럽 러닝 만들기') : context.tr('클럽 러닝 수정'),
+        ),
       ),
       body: Form(
         key: _form,
@@ -178,41 +181,43 @@ class _ClubRunEditorScreenState extends State<ClubRunEditorScreen> {
               controller: _title,
               enabled: !_saving,
               maxLength: 100,
-              decoration: const InputDecoration(labelText: '러닝 제목'),
-              validator: (value) =>
-                  value?.trim().isNotEmpty == true ? null : '제목을 입력해주세요.',
+              decoration: InputDecoration(labelText: context.tr('러닝 제목')),
+              validator: (value) => value?.trim().isNotEmpty == true
+                  ? null
+                  : context.tr('제목을 입력해주세요.'),
             ),
             TextFormField(
               controller: _location,
               enabled: !_saving,
               maxLength: 300,
-              decoration: const InputDecoration(labelText: '모임 장소'),
-              validator: (value) =>
-                  value?.trim().isNotEmpty == true ? null : '모임 장소를 입력해주세요.',
+              decoration: InputDecoration(labelText: context.tr('모임 장소')),
+              validator: (value) => value?.trim().isNotEmpty == true
+                  ? null
+                  : context.tr('모임 장소를 입력해주세요.'),
             ),
             TextFormField(
               controller: _description,
               enabled: !_saving,
               maxLength: 5000,
               maxLines: 4,
-              decoration: const InputDecoration(labelText: '러닝 설명'),
+              decoration: InputDecoration(labelText: context.tr('러닝 설명')),
             ),
             TextFormField(
               controller: _capacity,
               enabled: !_saving,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: '정원 (생성자 포함)'),
+              decoration: InputDecoration(labelText: context.tr('정원 (생성자 포함)')),
               validator: (value) {
                 final n = int.tryParse(value ?? '');
                 return n != null && n >= 1 && n <= 10000
                     ? null
-                    : '1~10,000명을 입력해주세요.';
+                    : context.tr('1~10,000명을 입력해주세요.');
               },
             ),
             for (final entry in {
-              'start': '시작 시간',
-              'end': '종료 시간',
-              'deadline': '모집 마감',
+              'start': context.tr('시작 시간'),
+              'end': context.tr('종료 시간'),
+              'deadline': context.tr('모집 마감'),
             }.entries)
               ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -238,7 +243,7 @@ class _ClubRunEditorScreenState extends State<ClubRunEditorScreen> {
             const SizedBox(height: 16),
             FilledButton(
               onPressed: _saving ? null : _save,
-              child: Text(_saving ? '저장 중…' : '저장'),
+              child: Text(_saving ? context.tr('저장 중…') : context.tr('저장')),
             ),
           ],
         ),

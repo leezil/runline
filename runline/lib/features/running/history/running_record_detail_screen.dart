@@ -9,6 +9,7 @@ import '../../../shared/widgets/running_map_data.dart';
 import '../route_navigation.dart';
 import 'running_history_repository.dart';
 import 'running_record.dart';
+import '../../../app/app_strings.dart';
 
 /// Independent entry point for Activity's owner: only an ID and repository.
 class RunningRecordDetailScreen extends StatefulWidget {
@@ -43,7 +44,7 @@ class _DetailState extends State<RunningRecordDetailScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: context.tokens.grouped,
-    appBar: clubAppBar(context, '러닝 기록 상세'),
+    appBar: clubAppBar(context, context.tr('러닝 기록 상세')),
     body: FutureBuilder<RunningRecord?>(
       future: _record,
       builder: (context, state) {
@@ -51,7 +52,7 @@ class _DetailState extends State<RunningRecordDetailScreen> {
           return Center(
             child: TextButton(
               onPressed: () => setState(_load),
-              child: const Text('기록을 불러오지 못했습니다. 다시 시도'),
+              child: Text(context.tr('기록을 불러오지 못했습니다. 다시 시도')),
             ),
           );
         }
@@ -59,7 +60,9 @@ class _DetailState extends State<RunningRecordDetailScreen> {
           return const Center(child: CircularProgressIndicator());
         }
         final record = state.data;
-        if (record == null) return const Center(child: Text('기록을 찾을 수 없습니다.'));
+        if (record == null) {
+          return Center(child: Text(context.tr('기록을 찾을 수 없습니다.')));
+        }
         final route = record.route?.canRun == true ? record.route : null;
         final passage = record.passage;
         final nav = route != null && passage != null
@@ -117,11 +120,14 @@ class _DetailState extends State<RunningRecordDetailScreen> {
                       runSpacing: 6,
                       children: [
                         if (hasTrack)
-                          const _LegendChip(color: actualPurple, label: '달린 길'),
+                          _LegendChip(
+                            color: actualPurple,
+                            label: context.tr('달린 길'),
+                          ),
                         if (route != null)
-                          const _LegendChip(
+                          _LegendChip(
                             color: pendingRouteBlue,
-                            label: '루트',
+                            label: context.tr('루트|route'),
                           ),
                       ],
                     ),
@@ -132,7 +138,9 @@ class _DetailState extends State<RunningRecordDetailScreen> {
                   ],
                   const SizedBox(height: 20),
                   Text(
-                    route == null ? '자유 러닝 기록' : '그림 루트 러닝 · ${route.name}',
+                    route == null
+                        ? context.tr('자유 러닝 기록')
+                        : context.tr('그림 루트 러닝 · {0}', {'0': route.name}),
                     key: const Key('record-mode'),
                     style: TextStyle(
                       color: t.label,
@@ -170,12 +178,27 @@ class _DetailState extends State<RunningRecordDetailScreen> {
   );
 }
 
-const _weekdays = ['월', '화', '수', '목', '금', '토', '일'];
+List<String> get _weekdays => [
+  tr('월'),
+  tr('화'),
+  tr('수'),
+  tr('목'),
+  tr('금'),
+  tr('토'),
+  tr('일'),
+];
 
 String _dateLabel(DateTime date) {
   final hour = date.hour % 12 == 0 ? 12 : date.hour % 12;
-  return '${date.year}년 ${date.month}월 ${date.day}일 (${_weekdays[date.weekday - 1]}) '
-      '${date.hour < 12 ? '오전' : '오후'} $hour:${date.minute.toString().padLeft(2, '0')}';
+  return tr('{0}년 {1}월 {2}일 ({3}) {4} {5}:{6}', {
+    '0': date.year,
+    '1': date.month,
+    '2': date.day,
+    '3': _weekdays[date.weekday - 1],
+    '4': date.hour < 12 ? tr('오전') : tr('오후'),
+    '5': hour,
+    '6': date.minute.toString().padLeft(2, '0'),
+  });
 }
 
 String _clock(Duration time) {
@@ -249,7 +272,7 @@ class _NoTrack extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
-            '이번 러닝은 이동 기록이 없어요',
+            context.tr('이번 러닝은 이동 기록이 없어요'),
             style: TextStyle(
               color: t.label,
               fontSize: 16,
@@ -273,9 +296,13 @@ class _StatsCard extends StatelessWidget {
     final t = context.tokens;
     final pace = record.averagePace;
     final cells = [
-      ('거리', (record.distanceMeters / 1000).toStringAsFixed(2), 'km'),
-      ('시간', _clock(record.activeTime), ''),
-      if (pace.contains(RegExp(r'\d'))) ('평균 페이스', pace, '/km'),
+      (
+        context.tr('거리'),
+        (record.distanceMeters / 1000).toStringAsFixed(2),
+        'km',
+      ),
+      (context.tr('시간'), _clock(record.activeTime), ''),
+      if (pace.contains(RegExp(r'\d'))) (context.tr('평균 페이스'), pace, '/km'),
     ];
     return Container(
       key: const Key('record-stats'),
@@ -372,7 +399,7 @@ class _CourseCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '선택 코스',
+                      context.tr('선택 코스'),
                       style: TextStyle(color: t.secondary, fontSize: 13),
                     ),
                     Text(
@@ -398,7 +425,7 @@ class _CourseCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(AppRadius.pill),
                   ),
                   child: Text(
-                    done ? '완주' : '미완주',
+                    done ? context.tr('완주') : context.tr('미완주'),
                     style: TextStyle(
                       color: done ? t.ink : t.secondary,
                       fontSize: 13,
@@ -421,18 +448,18 @@ class _CourseCard extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              '코스 통과 ${(value * 100).toStringAsFixed(1)}%',
+              context.tr('코스 통과 {0}%', {'0': (value * 100).toStringAsFixed(1)}),
               key: const Key('record-passage'),
               style: TextStyle(color: t.secondary, fontSize: 13),
             ),
           ] else
             Text(
-              '이전 기록: 코스 통과 정보 없음',
+              context.tr('이전 기록: 코스 통과 정보 없음'),
               style: TextStyle(color: t.secondary, fontSize: 13),
             ),
           const SizedBox(height: AppSpacing.md),
           Text(
-            '지도에 표시',
+            context.tr('지도에 표시'),
             style: TextStyle(
               color: t.label,
               fontSize: 13,
@@ -444,10 +471,14 @@ class _CourseCard extends StatelessWidget {
             spacing: AppSpacing.xs,
             runSpacing: AppSpacing.xs,
             children: [
-              _ToggleChip(label: '추천 코스', selected: showRoute, onTap: onRoute),
+              _ToggleChip(
+                label: context.tr('추천 코스'),
+                selected: showRoute,
+                onTap: onRoute,
+              ),
               if (hasTrack)
                 _ToggleChip(
-                  label: '실제 이동',
+                  label: context.tr('실제 이동'),
                   selected: showTrack,
                   onTap: onTrack,
                 ),
@@ -543,7 +574,7 @@ class _HistoryListState extends State<RunningHistoryListScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('러닝 기록')),
+    appBar: AppBar(title: Text(context.tr('러닝 기록'))),
     body: FutureBuilder<(RunningHistoryRepository, List<RunningRecord>)>(
       future: _records,
       builder: (context, state) {
@@ -551,7 +582,7 @@ class _HistoryListState extends State<RunningHistoryListScreen> {
           return Center(
             child: TextButton(
               onPressed: () => setState(_load),
-              child: const Text('기록 조회 다시 시도'),
+              child: Text(context.tr('기록 조회 다시 시도')),
             ),
           );
         }
@@ -560,14 +591,14 @@ class _HistoryListState extends State<RunningHistoryListScreen> {
         }
         final (repository, records) = state.data!;
         if (records.isEmpty) {
-          return const Center(child: Text('완료한 러닝 기록이 없습니다.'));
+          return Center(child: Text(context.tr('완료한 러닝 기록이 없습니다.')));
         }
         return ListView.builder(
           itemCount: records.length,
           itemBuilder: (context, index) {
             final record = records[index];
             return ListTile(
-              title: Text(record.route?.name ?? '자유 러닝'),
+              title: Text(record.route?.name ?? context.tr('자유 러닝')),
               subtitle: Text(
                 '${record.startedAt.toLocal()} · ${(record.distanceMeters / 1000).toStringAsFixed(2)} km',
               ),

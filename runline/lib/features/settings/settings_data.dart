@@ -6,9 +6,9 @@ import '../running/history/running_record.dart';
 
 /// 알림 설정 (시안 23 설정 > 알림). 폰에만 저장한다.
 ///
-/// 실제 알림 보내기(푸시·리마인더 예약)는 아직 없다. 값만 저장해 두고
-/// 기능이 생기면 이 값을 읽어 쓴다.
-// TODO(settings): 푸시 알림 서버 연동, 러닝 리마인더 예약 알림
+/// 러닝 리마인더·주간 리포트는 폰 자체 알림으로 예약한다 ([LocalRunningReminders]).
+/// 클럽·좋아요 알림은 서버 푸시가 필요해 값만 남겨 둔다.
+// TODO(settings): 클럽 공지·좋아요 푸시 알림 서버 연동
 class NotificationSettings {
   const NotificationSettings({
     this.all = true,
@@ -20,6 +20,14 @@ class NotificationSettings {
   });
 
   static const remindTimes = ['오전 6:30', '오후 12:00', '오후 7:00', '오후 9:00'];
+
+  /// 리마인더 시간 글자 → (시, 분).
+  static const remindClock = {
+    '오전 6:30': (6, 30),
+    '오후 12:00': (12, 0),
+    '오후 7:00': (19, 0),
+    '오후 9:00': (21, 0),
+  };
 
   final bool all, remind, report, club, social;
   final String remindTime;

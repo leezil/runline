@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
+import '../../app/app_preferences.dart';
 import '../../app/app_spacing.dart';
+import '../../app/app_strings.dart';
 import '../../shared/media/runline_api.dart';
 import '../../app/runline_tokens.dart';
 import '../../shared/widgets/coming_soon.dart';
@@ -10,6 +14,9 @@ import '../club/club_settings_screen.dart';
 import '../club/club_ui.dart';
 import '../feed/widgets/feed_avatar.dart';
 import '../running/history/running_history_repository.dart';
+import '../running/history/running_record.dart';
+import 'gpx_export.dart';
+import 'local_notifications.dart';
 import 'settings_data.dart';
 
 part 'settings_details.dart';
@@ -95,8 +102,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (mounted && generation == _generation) {
         setState(
           () => _profileError = error is RunlineApiException
-              ? error.message
-              : '프로필을 불러오지 못했어요.',
+              ? tr(error.message)
+              : context.tr('프로필을 불러오지 못했어요.'),
         );
       }
     }
@@ -104,8 +111,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _editProfile() async {
     if (!_api.session.isSignedIn) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('로그인 후 프로필을 편집해주세요.')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.tr('로그인 후 프로필을 편집해주세요.'))));
       return;
     }
     await openClubPage<bool>(context, _api, ClubProfileEditorScreen(api: _api));
@@ -120,7 +128,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('로그아웃하지 못했습니다. 연결을 확인하고 다시 시도해주세요.')),
+          SnackBar(
+            content: Text(context.tr('로그아웃하지 못했습니다. 연결을 확인하고 다시 시도해주세요.')),
+          ),
         );
       }
     } finally {
@@ -228,7 +238,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final name = _profile?['nickname'] as String? ?? '러너';
+    final name = _profile?['nickname'] as String? ?? context.tr('러너');
     return Scaffold(
       backgroundColor: t.grouped,
       body: SafeArea(
@@ -246,7 +256,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     alignment: Alignment.center,
                     children: [
                       Text(
-                        '설정',
+                        context.tr('설정'),
                         style: TextStyle(
                           color: t.label,
                           fontSize: 17,
@@ -267,7 +277,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             strokeWidth: 2.4,
                             color: t.label,
                           ),
-                          tooltip: '닫기',
+                          tooltip: context.tr('닫기'),
                         ),
                       ),
                     ],
@@ -325,7 +335,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                       color: const Color(0xFFFEE500),
                                       borderRadius: BorderRadius.circular(14),
                                     ),
-                                    child: const Row(
+                                    child: Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         RunlineIcon(
@@ -336,7 +346,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                         ),
                                         SizedBox(width: 4),
                                         Text(
-                                          '카카오 연결됨',
+                                          context.tr('카카오 연결됨'),
                                           style: TextStyle(
                                             color: Color(0xD9000000),
                                             fontSize: 13,
@@ -356,14 +366,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         Padding(
                           padding: const EdgeInsets.only(top: 12),
                           child: Text(
-                            '로그인 후 프로필을 편집해주세요.',
+                            context.tr('로그인 후 프로필을 편집해주세요.'),
                             style: TextStyle(color: t.secondary, fontSize: 15),
                           ),
                         ),
                       if (_profileError != null)
                         TextButton(
                           onPressed: _loadProfile,
-                          child: Text('$_profileError 다시 시도'),
+                          child: Text(
+                            context.tr('{0} 다시 시도', {'0': _profileError}),
+                          ),
                         ),
                       const SizedBox(height: 20),
                       FilledButton(
@@ -380,17 +392,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-                        child: const Text('프로필 편집'),
+                        child: Text(context.tr('프로필 편집')),
                       ),
                     ],
                   ),
                 ),
                 // TODO(settings): 그린 루트 수·누적 거리·도전 과제 진행 요약 (시안 23 프로필 카드)
-                _section('내 활동', [
+                _section(context.tr('내 활동'), [
                   FutureBuilder<List<Challenge>>(
                     future: _challenges,
                     builder: (context, snapshot) => _row(
-                      '도전 과제',
+                      context.tr('도전 과제'),
                       RunlineIcons.star,
                       key: const Key('settings-challenges'),
                       value: switch (snapshot.data) {
@@ -404,35 +416,39 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ),
                 ]),
-                _section('앱 설정', [
+                _section(context.tr('앱 설정'), [
                   _row(
-                    '테마',
+                    context.tr('테마'),
                     RunlineIcons.moon,
-                    value: '라이트',
+                    value: context.tr('라이트'),
                     onTap: () => _openDetail(const ThemeSettingsScreen()),
                   ),
                   _row(
-                    '언어',
+                    context.tr('언어'),
                     RunlineIcons.feed,
-                    value: '한국어',
+                    value: switch (AppPreferences.language.value) {
+                      AppLanguage.system => context.tr('기기 설정'),
+                      AppLanguage.ko => context.tr('한국어'),
+                      AppLanguage.en => 'English',
+                    },
                     onTap: () => _openDetail(const LanguageSettingsScreen()),
                   ),
                   _row(
-                    '알림',
+                    context.tr('알림'),
                     RunlineIcons.flag,
                     key: const Key('settings-notifications'),
                     value: switch (_notifications?.all) {
-                      true => '켜짐',
-                      false => '꺼짐',
+                      true => context.tr('켜짐'),
+                      false => context.tr('꺼짐'),
                       null => null,
                     },
                     onTap: () =>
                         _openDetail(const NotificationSettingsScreen()),
                   ),
                 ]),
-                _section('보안', [
+                _section(context.tr('보안'), [
                   _row(
-                    '개인정보 관리',
+                    context.tr('개인정보 관리'),
                     RunlineIcons.lock,
                     onTap: () => _openDetail(PrivacySettingsScreen(api: _api)),
                   ),
@@ -452,7 +468,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 height: 56,
                                 child: Center(
                                   child: Text(
-                                    _signingOut ? '로그아웃 중...' : '로그아웃',
+                                    _signingOut
+                                        ? context.tr('로그아웃 중...')
+                                        : context.tr('로그아웃'),
                                     style: TextStyle(
                                       color: t.red,
                                       fontSize: 17,

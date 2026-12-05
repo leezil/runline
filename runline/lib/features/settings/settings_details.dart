@@ -398,13 +398,13 @@ class SettingsChallengesScreen extends StatelessWidget {
       final list = snapshot.data;
       if (list == null) {
         return _DetailScaffold(
-          title: '도전 과제',
+          title: context.tr('도전 과제'),
           children: [
             const SizedBox(height: 80),
             Center(
               child: snapshot.hasError
                   ? Text(
-                      '러닝 기록을 불러오지 못했어요.',
+                      context.tr('러닝 기록을 불러오지 못했어요.'),
                       style: TextStyle(color: t.secondary, fontSize: 15),
                     )
                   : const CircularProgressIndicator(),
@@ -415,7 +415,7 @@ class SettingsChallengesScreen extends StatelessWidget {
       final done = list.where((c) => c.done).length;
       final ratio = list.isEmpty ? 0.0 : done / list.length;
       return _DetailScaffold(
-        title: '도전 과제',
+        title: context.tr('도전 과제'),
         children: [
           Container(
             padding: const EdgeInsets.all(20),
@@ -444,7 +444,7 @@ class SettingsChallengesScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '지금까지 모은 배지',
+                      context.tr('지금까지 모은 배지'),
                       style: TextStyle(color: t.secondary, fontSize: 13),
                     ),
                     Text.rich(
@@ -471,8 +471,8 @@ class SettingsChallengesScreen extends StatelessWidget {
             ),
           ),
           for (final (title, group) in [
-            ('진행 중', list.where((c) => !c.done).toList()),
-            ('완료', list.where((c) => c.done).toList()),
+            (context.tr('진행 중'), list.where((c) => !c.done).toList()),
+            (context.tr('완료'), list.where((c) => c.done).toList()),
           ])
             if (group.isNotEmpty) ...[
               Padding(
@@ -510,7 +510,7 @@ class SettingsChallengesScreen extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 16, 4, 0),
             child: Text(
-              '이 폰에 저장된 러닝 기록으로 계산해요.',
+              context.tr('이 폰에 저장된 러닝 기록으로 계산해요.'),
               style: TextStyle(color: t.secondary, fontSize: 13),
             ),
           ),
@@ -562,7 +562,7 @@ class _ChallengeCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(
-            c.title,
+            context.tr(c.title),
             textAlign: TextAlign.center,
             style: TextStyle(
               color: t.label,
@@ -571,14 +571,16 @@ class _ChallengeCard extends StatelessWidget {
             ),
           ),
           Text(
-            c.description,
+            context.tr(c.description),
             textAlign: TextAlign.center,
             maxLines: 2,
             style: TextStyle(color: t.secondary, fontSize: 12, height: 1.3),
           ),
           const Spacer(),
           Text(
-            c.done ? '달성!' : '${_amount(c.value)} / ${_amount(c.goal)}',
+            c.done
+                ? context.tr('달성!')
+                : '${_amount(c.value)} / ${_amount(c.goal)}',
             style: TextStyle(
               color: c.done ? t.tint : t.label,
               fontSize: 13,
@@ -604,15 +606,19 @@ class ThemeSettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     return _DetailScaffold(
-      title: '테마',
+      title: context.tr('테마'),
       children: [
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            for (final (i, (key, label, colors)) in const [
-              ('system', '기기 설정', [Color(0xFFFFFFFF), Color(0xFF000000)]),
-              ('light', '라이트', [Color(0xFFFFFFFF)]),
-              ('dark', '다크', [Color(0xFF000000)]),
+            for (final (i, (key, label, colors)) in [
+              (
+                'system',
+                context.tr('기기 설정'),
+                [Color(0xFFFFFFFF), Color(0xFF000000)],
+              ),
+              ('light', context.tr('라이트'), [Color(0xFFFFFFFF)]),
+              ('dark', context.tr('다크'), [Color(0xFF000000)]),
             ].indexed) ...[
               if (i > 0) const SizedBox(width: 12),
               Expanded(
@@ -630,7 +636,7 @@ class ThemeSettingsScreen extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 12, 4, 0),
           child: Text(
-            '지금은 라이트 테마만 쓸 수 있어요. 다크 모드와 기기 설정 따라가기는 준비 중이에요.',
+            context.tr('지금은 라이트 테마만 쓸 수 있어요. 다크 모드와 기기 설정 따라가기는 준비 중이에요.'),
             style: TextStyle(color: t.secondary, fontSize: 13, height: 1.4),
           ),
         ),
@@ -768,49 +774,58 @@ class _ThemePreview extends StatelessWidget {
 
 // ─────────────────────────── 언어 ───────────────────────────
 
-/// 언어. 앱 문구가 한국어뿐이라 한국어만 고를 수 있다.
-// TODO(settings): 다국어 문구(l10n) 추가 후 언어 바꾸기
+/// 언어. 기기 설정 따르기 · 한국어 · English. 고른 값은 폰에 저장한다.
 class LanguageSettingsScreen extends StatelessWidget {
   const LanguageSettingsScreen({super.key});
 
   static const languages = [
-    ('ko', '한국어', 'Korean'),
-    ('en', 'English', '영어'),
-    ('ja', '日本語', '일본어'),
-    ('zh', '简体中文', '중국어(간체)'),
+    (AppLanguage.system, '기기 설정 따르기', '휴대폰 언어가 한국어면 한국어, 아니면 영어'),
+    (AppLanguage.ko, '한국어', 'Korean'),
+    (AppLanguage.en, 'English', '영어'),
   ];
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return _DetailScaffold(
-      title: '언어',
-      children: [
-        for (final (code, name, sub) in languages)
-          _DetailChoice(
-            key: ValueKey('language-$code'),
-            label: name,
-            sub: sub,
-            selected: code == 'ko',
-            onTap: code == 'ko' ? () {} : () => showComingSoon(context),
+    return ValueListenableBuilder<AppLanguage>(
+      valueListenable: AppPreferences.language,
+      builder: (context, current, _) => _DetailScaffold(
+        title: context.tr('언어'),
+        children: [
+          for (final (value, name, sub) in languages)
+            _DetailChoice(
+              key: ValueKey('language-${value.name}'),
+              label: context.tr(name),
+              sub: context.tr(sub),
+              selected: current == value,
+              onTap: () async {
+                await AppPreferences.setLanguage(value);
+                // 예약된 폰 알림 문구도 새 언어로 맞춘다.
+                unawaited(LocalRunningReminders.instance.restore());
+              },
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+            child: Text(
+              context.tr('서버에서 받은 글(코스 이름·피드·클럽 글)과 지도 속 지명은 바뀌지 않아요.'),
+              style: TextStyle(color: t.secondary, fontSize: 13, height: 1.4),
+            ),
           ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
-          child: Text(
-            '다른 언어는 준비 중이에요. 지도 속 지명은 휴대폰의 지역 설정을 따라요.',
-            style: TextStyle(color: t.secondary, fontSize: 13, height: 1.4),
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
 
 // ─────────────────────────── 알림 ───────────────────────────
 
-/// 알림. 켜기/끄기 값은 폰에 저장하고, 실제 알림 보내기는 준비 중이다.
+/// 알림. 값은 폰에 저장하고, 러닝 리마인더·주간 리포트는 폰 알림으로 예약한다.
+/// 클럽·좋아요 알림은 서버 푸시가 필요해 준비 중이다.
 class NotificationSettingsScreen extends StatefulWidget {
-  const NotificationSettingsScreen({super.key});
+  const NotificationSettingsScreen({super.key, this.reminders});
+
+  /// 폰 알림 예약. 없으면 [LocalRunningReminders.instance]. 테스트에서 바꿔 끼운다.
+  final RunningReminders? reminders;
 
   @override
   State<NotificationSettingsScreen> createState() =>
@@ -829,16 +844,36 @@ class _NotificationSettingsScreenState
     });
   }
 
+  RunningReminders get _reminders =>
+      widget.reminders ?? LocalRunningReminders.instance;
+
+  /// 폰 알림이 하나라도 켜지는지 (전체 + 리마인더 또는 주간 리포트).
+  static bool _sends(NotificationSettings n) => n.all && (n.remind || n.report);
+
   Future<void> _update(NotificationSettings value) async {
+    final before = _value;
     setState(() => _value = value);
     try {
       await NotificationSettingsStore.save(value);
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('알림 설정을 저장하지 못했어요.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.tr('알림 설정을 저장하지 못했어요.'))),
+        );
       }
+      return;
     }
+    final reminders = _reminders;
+    if (reminders.supported &&
+        _sends(value) &&
+        (before == null || !_sends(before)) &&
+        !await reminders.requestPermission() &&
+        mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.tr('휴대폰 설정에서 RUNLINE 알림을 허용해 주세요.'))),
+      );
+    }
+    await reminders.apply(value);
   }
 
   @override
@@ -846,8 +881,8 @@ class _NotificationSettingsScreenState
     final t = context.tokens;
     final n = _value;
     if (n == null) {
-      return const _DetailScaffold(
-        title: '알림',
+      return _DetailScaffold(
+        title: context.tr('알림'),
         children: [
           SizedBox(height: 80),
           Center(child: CircularProgressIndicator()),
@@ -857,7 +892,7 @@ class _NotificationSettingsScreenState
     ValueChanged<bool>? when(ValueChanged<bool> change) =>
         n.all ? change : null;
     return _DetailScaffold(
-      title: '알림',
+      title: context.tr('알림'),
       children: [
         Container(
           padding: const EdgeInsets.all(20),
@@ -879,7 +914,7 @@ class _NotificationSettingsScreenState
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '알림 받기',
+                      context.tr('알림 받기'),
                       style: TextStyle(
                         color: n.all ? t.ink : t.label,
                         fontSize: 17,
@@ -887,7 +922,9 @@ class _NotificationSettingsScreenState
                       ),
                     ),
                     Text(
-                      n.all ? '필요한 알림만 골라서 받아요' : '모든 알림이 꺼져 있어요',
+                      n.all
+                          ? context.tr('필요한 알림만 골라서 받아요')
+                          : context.tr('모든 알림이 꺼져 있어요'),
                       style: TextStyle(
                         color: (n.all ? t.ink : t.label).withValues(alpha: .75),
                         fontSize: 13,
@@ -898,7 +935,7 @@ class _NotificationSettingsScreenState
               ),
               _DetailToggle(
                 key: const Key('notification-all'),
-                label: '알림 받기',
+                label: context.tr('알림 받기'),
                 onAccent: n.all,
                 value: n.all,
                 onChanged: (v) => _update(n.copyWith(all: v)),
@@ -907,16 +944,16 @@ class _NotificationSettingsScreenState
           ),
         ),
         _DetailCard(
-          title: '러닝',
+          title: context.tr('러닝'),
           children: [
             _DetailItem(
               icon: RunlineIcons.runner,
-              label: '러닝 리마인더',
-              sub: '정한 시간에 달리러 가자고 알려줘요',
+              label: context.tr('러닝 리마인더'),
+              sub: context.tr('정한 시간에 달리러 가자고 알려줘요'),
               enabled: n.all,
               trailing: _DetailToggle(
                 key: const Key('notification-remind'),
-                label: '러닝 리마인더',
+                label: context.tr('러닝 리마인더'),
                 value: n.remind,
                 onChanged: when((v) => _update(n.copyWith(remind: v))),
               ),
@@ -956,7 +993,7 @@ class _NotificationSettingsScreenState
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
-                            child: Text(time),
+                            child: Text(context.tr(time)),
                           ),
                         ),
                       ),
@@ -965,12 +1002,12 @@ class _NotificationSettingsScreenState
               ),
             _DetailItem(
               icon: RunlineIcons.calendar,
-              label: '주간 리포트',
-              sub: '매주 월요일 지난주 기록 요약',
+              label: context.tr('주간 리포트'),
+              sub: context.tr('매주 월요일 지난주 기록 요약'),
               enabled: n.all,
               trailing: _DetailToggle(
                 key: const Key('notification-report'),
-                label: '주간 리포트',
+                label: context.tr('주간 리포트'),
                 value: n.report,
                 onChanged: when((v) => _update(n.copyWith(report: v))),
               ),
@@ -978,30 +1015,28 @@ class _NotificationSettingsScreenState
           ],
         ),
         _DetailCard(
-          title: '커뮤니티',
-          note: '설정은 이 폰에 저장돼요. 실제 알림 보내기는 준비 중이에요. 휴대폰 설정에서 RUNLINE 알림이 꺼져 있으면 여기서 켜도 알림이 오지 않아요.',
+          title: context.tr('커뮤니티'),
+          note: _reminders.supported
+              ? context.tr(
+                  '러닝 리마인더와 주간 리포트는 이 폰에서 알림으로 보내요. 휴대폰 설정에서 RUNLINE 알림이 꺼져 있으면 오지 않아요. 클럽·좋아요 알림은 준비 중이에요.',
+                )
+              : context.tr(
+                  '이 기기에서는 폰 알림을 보낼 수 없어요. 설정만 저장돼요. 클럽·좋아요 알림은 준비 중이에요.',
+                ),
           children: [
             _DetailItem(
+              key: const Key('notification-club'),
               icon: RunlineIcons.megaphone,
-              label: '클럽 공지 · 일정',
-              enabled: n.all,
-              trailing: _DetailToggle(
-                key: const Key('notification-club'),
-                label: '클럽 공지 · 일정',
-                value: n.club,
-                onChanged: when((v) => _update(n.copyWith(club: v))),
-              ),
+              label: context.tr('클럽 공지 · 일정'),
+              value: context.tr('준비 중'),
+              onTap: () => showComingSoon(context),
             ),
             _DetailItem(
+              key: const Key('notification-social'),
               icon: RunlineIcons.heart,
-              label: '좋아요 · 댓글',
-              enabled: n.all,
-              trailing: _DetailToggle(
-                key: const Key('notification-social'),
-                label: '좋아요 · 댓글',
-                value: n.social,
-                onChanged: when((v) => _update(n.copyWith(social: v))),
-              ),
+              label: context.tr('좋아요 · 댓글'),
+              value: context.tr('준비 중'),
+              onTap: () => showComingSoon(context),
             ),
           ],
         ),
@@ -1012,9 +1047,9 @@ class _NotificationSettingsScreenState
 
 // ─────────────────────────── 개인정보 관리 ───────────────────────────
 
-/// 개인정보 관리. 위치 권한 확인·설정 열기와 로그아웃은 동작하고,
-/// 서버가 필요한 공개 범위·위치 가리기·동의 내역·내보내기·계정 삭제는 준비 중이다.
-// TODO(settings): 기록 공개 범위·집 주변 숨기기·정보 제공 동의 내역·GPX 내보내기·
+/// 개인정보 관리. 위치 권한 확인·설정 열기, GPX 내보내기, 로그아웃은 동작하고,
+/// 서버가 필요한 공개 범위·위치 가리기·동의 내역·계정 삭제는 준비 중이다.
+// TODO(settings): 기록 공개 범위·집 주변 숨기기·정보 제공 동의 내역·
 // 회원 탈퇴 API. 이용약관·개인정보 처리방침 본문(또는 주소)
 class PrivacySettingsScreen extends StatefulWidget {
   const PrivacySettingsScreen({
@@ -1022,9 +1057,13 @@ class PrivacySettingsScreen extends StatefulWidget {
     required this.api,
     this.checkPermission,
     this.openAppSettings,
+    this.shareGpx,
   });
 
   final RunlineApi api;
+
+  /// GPX 공유. 없으면 휴대폰 공유 시트. 테스트에서 바꿔 끼운다.
+  final GpxSharer? shareGpx;
 
   /// 위치 권한 확인. 없으면 기기(geolocator)에서 읽는다. 테스트에서 바꿔 끼운다.
   final Future<LocationPermission> Function()? checkPermission;
@@ -1085,7 +1124,9 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen>
     }
     if (!opened && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('휴대폰 설정을 열지 못했어요. 설정 앱에서 직접 바꿔주세요.')),
+        SnackBar(
+          content: Text(context.tr('휴대폰 설정을 열지 못했어요. 설정 앱에서 직접 바꿔주세요.')),
+        ),
       );
     }
   }
@@ -1098,7 +1139,9 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen>
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('로그아웃하지 못했습니다. 연결을 확인하고 다시 시도해주세요.')),
+          SnackBar(
+            content: Text(context.tr('로그아웃하지 못했습니다. 연결을 확인하고 다시 시도해주세요.')),
+          ),
         );
       }
     } finally {
@@ -1107,14 +1150,14 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen>
   }
 
   String get _permissionLabel => _permissionFailed
-      ? '확인할 수 없음'
+      ? context.tr('확인할 수 없음')
       : switch (_permission) {
-          null => '확인 중',
-          LocationPermission.always => '항상 허용',
-          LocationPermission.whileInUse => '앱 사용 중',
+          null => context.tr('확인 중'),
+          LocationPermission.always => context.tr('항상 허용'),
+          LocationPermission.whileInUse => context.tr('앱 사용 중'),
           LocationPermission.denied ||
-          LocationPermission.deniedForever => '허용 안 함',
-          LocationPermission.unableToDetermine => '확인할 수 없음',
+          LocationPermission.deniedForever => context.tr('허용 안 함'),
+          LocationPermission.unableToDetermine => context.tr('확인할 수 없음'),
         };
 
   @override
@@ -1122,12 +1165,12 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen>
     final t = context.tokens;
     final signedIn = widget.api.session.isSignedIn;
     return _DetailScaffold(
-      title: '개인정보 관리',
+      title: context.tr('개인정보 관리'),
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
           child: Text(
-            '내 기록 공개 범위',
+            context.tr('내 기록 공개 범위'),
             style: TextStyle(
               color: t.label,
               fontSize: 15,
@@ -1137,10 +1180,10 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen>
         ),
         Row(
           children: [
-            for (final (i, (key, label, icon)) in const [
-              ('all', '전체 공개', RunlineIcons.feed),
-              ('followers', '팔로워만', RunlineIcons.person),
-              ('me', '나만 보기', RunlineIcons.lock),
+            for (final (i, (key, label, icon)) in [
+              ('all', context.tr('전체 공개'), RunlineIcons.feed),
+              ('followers', context.tr('팔로워만'), RunlineIcons.person),
+              ('me', context.tr('나만 보기'), RunlineIcons.lock),
             ].indexed) ...[
               if (i > 0) const SizedBox(width: 8),
               Expanded(
@@ -1182,47 +1225,57 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen>
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
           child: Text(
-            '기록 공개 범위 설정은 준비 중이에요.',
+            context.tr('기록 공개 범위 설정은 준비 중이에요.'),
             style: TextStyle(color: t.secondary, fontSize: 13),
           ),
         ),
         _DetailCard(
-          title: '위치 보호',
-          note: '위치 권한은 휴대폰 설정에서 바꿀 수 있어요.',
+          title: context.tr('위치 보호'),
+          note: context.tr('위치 권한은 휴대폰 설정에서 바꿀 수 있어요.'),
           children: [
             _DetailItem(
               icon: RunlineIcons.pin,
-              label: '집 주변 지점 숨기기',
-              sub: '공유한 지도에서 출발·도착 200m를 가려요 · 준비 중',
+              label: context.tr('집 주변 지점 숨기기'),
+              sub: context.tr('공유한 지도에서 출발·도착 200m를 가려요 · 준비 중'),
               onTap: () => showComingSoon(context),
             ),
             _DetailItem(
               key: const Key('privacy-location-permission'),
               icon: RunlineIcons.location,
-              label: '위치 접근 권한',
+              label: context.tr('위치 접근 권한'),
               value: _permissionLabel,
               onTap: _openSettings,
             ),
           ],
         ),
         _DetailCard(
-          title: '내 데이터',
+          title: context.tr('내 데이터'),
           children: [
             _DetailItem(
               icon: RunlineIcons.list,
-              label: '이용약관 · 개인정보 처리방침',
+              label: context.tr('이용약관 · 개인정보 처리방침'),
               onTap: () => showComingSoon(context),
             ),
             _DetailItem(
               icon: RunlineIcons.check,
-              label: '정보 제공 동의 내역',
+              label: context.tr('정보 제공 동의 내역'),
               onTap: () => showComingSoon(context),
             ),
             _DetailItem(
+              key: const Key('privacy-export-gpx'),
               icon: RunlineIcons.share,
-              label: '기록 내보내기',
-              sub: 'GPX 파일로 저장해요',
-              onTap: () => showComingSoon(context),
+              label: context.tr('기록 내보내기'),
+              sub: context.tr('GPX 파일로 저장해요'),
+              onTap: () => Navigator.of(context).push<void>(
+                MaterialPageRoute(
+                  builder: (_) => GpxExportScreen(
+                    records: RunningHistory.open().then(
+                      (repository) => repository.list(finished: true),
+                    ),
+                    share: widget.shareGpx,
+                  ),
+                ),
+              ),
             ),
           ],
         ),
@@ -1239,7 +1292,7 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen>
                 height: 52,
                 child: Center(
                   child: Text(
-                    _signingOut ? '로그아웃 중...' : '로그아웃',
+                    _signingOut ? context.tr('로그아웃 중...') : context.tr('로그아웃'),
                     style: TextStyle(
                       color: t.label,
                       fontSize: 16,
@@ -1266,10 +1319,195 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen>
                 fontWeight: FontWeight.w600,
               ),
             ),
-            child: const Text('계정 삭제'),
+            child: Text(context.tr('계정 삭제')),
           ),
         ],
       ],
     );
   }
+}
+
+// ─────────────────────────── GPX 내보내기 ───────────────────────────
+
+/// 기록 고르기 → GPX 파일로 만들어 휴대폰 공유 시트로 내보내기.
+/// GPS 좌표가 저장된 완료 기록만 보여준다.
+class GpxExportScreen extends StatefulWidget {
+  const GpxExportScreen({super.key, required this.records, this.share});
+
+  final Future<List<RunningRecord>> records;
+
+  /// 없으면 [shareGpxFiles] (휴대폰 공유 시트).
+  final GpxSharer? share;
+
+  @override
+  State<GpxExportScreen> createState() => _GpxExportScreenState();
+}
+
+class _GpxExportScreenState extends State<GpxExportScreen> {
+  late final Future<List<RunningRecord>> _records = widget.records.then(
+    (all) => all.where((r) => r.isFinished && r.points.isNotEmpty).toList(),
+  );
+  final _picked = <String>{};
+  bool _sharing = false;
+
+  Future<void> _export(List<RunningRecord> records) async {
+    final picked = records.where((r) => _picked.contains(r.id));
+    setState(() => _sharing = true);
+    var ok = false;
+    try {
+      ok = await (widget.share ?? shareGpxFiles)(gpxFilesFor(picked));
+    } catch (_) {
+      ok = false;
+    }
+    if (!mounted) return;
+    setState(() => _sharing = false);
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.tr('파일을 내보내지 못했어요. 다시 시도해 주세요.'))),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return FutureBuilder<List<RunningRecord>>(
+      future: _records,
+      builder: (context, state) {
+        if (state.hasError) {
+          return _DetailScaffold(
+            title: context.tr('기록 내보내기'),
+            children: [
+              const SizedBox(height: 80),
+              Center(
+                child: Text(
+                  context.tr('기록을 불러오지 못했어요.'),
+                  style: TextStyle(color: t.secondary, fontSize: 15),
+                ),
+              ),
+            ],
+          );
+        }
+        final records = state.data;
+        if (records == null) {
+          return _DetailScaffold(
+            title: context.tr('기록 내보내기'),
+            children: [
+              SizedBox(height: 80),
+              Center(child: CircularProgressIndicator()),
+            ],
+          );
+        }
+        if (records.isEmpty) {
+          return _DetailScaffold(
+            title: context.tr('기록 내보내기'),
+            children: [
+              const SizedBox(height: 64),
+              Center(
+                child: Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    color: t.soft,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Center(
+                    child: RunlineIcon(
+                      RunlineIcons.map,
+                      size: 30,
+                      color: t.tint,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                context.tr('내보낼 이동 기록이 없어요'),
+                key: const Key('gpx-empty'),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: t.label,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                context.tr('GPS 좌표가 저장된 러닝을 마치면 여기서 고를 수 있어요.'),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: t.secondary, fontSize: 14),
+              ),
+            ],
+          );
+        }
+        final all = _picked.length == records.length;
+        return _DetailScaffold(
+          title: context.tr('기록 내보내기'),
+          children: [
+            _DetailCard(
+              title: context.tr('내보낼 기록 고르기'),
+              note: context.tr('GPX 파일은 다른 운동 앱이나 지도 앱에서 열 수 있어요.'),
+              children: [
+                _DetailItem(
+                  key: const Key('gpx-select-all'),
+                  icon: RunlineIcons.check,
+                  label: context.tr('모두 선택'),
+                  value: context.tr('{n}개', {'n': records.length}),
+                  trailing: _CheckDot(selected: all),
+                  onTap: () => setState(() {
+                    all
+                        ? _picked.clear()
+                        : _picked.addAll(records.map((r) => r.id));
+                  }),
+                ),
+                for (final record in records)
+                  Semantics(
+                    selected: _picked.contains(record.id),
+                    child: _DetailItem(
+                      key: ValueKey('gpx-record-${record.id}'),
+                      icon: record.route == null
+                          ? RunlineIcons.runner
+                          : RunlineIcons.pencil,
+                      label: record.route?.name ?? context.tr('자유 러닝'),
+                      sub: _gpxRecordSub(context, record),
+                      trailing: _CheckDot(
+                        selected: _picked.contains(record.id),
+                      ),
+                      onTap: () => setState(() {
+                        _picked.remove(record.id) || _picked.add(record.id);
+                      }),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            FilledButton(
+              key: const Key('gpx-export'),
+              onPressed: _picked.isEmpty || _sharing
+                  ? null
+                  : () => _export(records),
+              child: Text(
+                _sharing
+                    ? context.tr('파일 만드는 중...')
+                    : _picked.isEmpty
+                    ? context.tr('기록을 골라주세요')
+                    : context.tr('{n}개 기록 GPX로 내보내기', {'n': _picked.length}),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+String _gpxRecordSub(BuildContext context, RunningRecord record) {
+  final d = record.startedAt.toLocal();
+  final km = (record.distanceMeters / 1000).toStringAsFixed(2);
+  return context.tr('{y}.{m}.{d} · {km} km', {
+    'y': d.year,
+    'm': d.month,
+    'd': d.day,
+    'km': km,
+  });
 }

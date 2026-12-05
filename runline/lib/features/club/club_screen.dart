@@ -13,6 +13,7 @@ import 'club_running_screen.dart';
 import 'club_run_detail_screen.dart';
 import 'club_settings_screen.dart';
 import 'chat/club_chat_screen.dart';
+import '../../app/app_strings.dart';
 
 class ClubScreen extends StatelessWidget {
   const ClubScreen({super.key, this.api});
@@ -144,7 +145,7 @@ class _ClubHomeState extends State<_ClubHome> {
     final result = await showDialog<List<String>>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('클럽 검색'),
+        title: Text(context.tr('클럽 검색')),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -152,12 +153,14 @@ class _ClubHomeState extends State<_ClubHome> {
               TextField(
                 controller: query,
                 maxLength: 50,
-                decoration: const InputDecoration(labelText: '클럽 이름'),
+                decoration: InputDecoration(labelText: context.tr('클럽 이름')),
               ),
               TextField(
                 controller: region,
                 maxLength: 100,
-                decoration: const InputDecoration(labelText: '활동 지역 (선택)'),
+                decoration: InputDecoration(
+                  labelText: context.tr('활동 지역 (선택)'),
+                ),
               ),
             ],
           ),
@@ -165,12 +168,12 @@ class _ClubHomeState extends State<_ClubHome> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('취소'),
+            child: Text(context.tr('취소')),
           ),
           FilledButton(
             onPressed: () =>
                 Navigator.pop(context, [query.text.trim(), region.text.trim()]),
-            child: const Text('검색'),
+            child: Text(context.tr('검색')),
           ),
         ],
       ),
@@ -249,7 +252,10 @@ class _ClubHomeState extends State<_ClubHome> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${item['region']} · ${item['member_count']}명',
+                      context.tr('{0} · {1}명', {
+                        '0': item['region'],
+                        '1': item['member_count'],
+                      }),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(color: t.secondary, fontSize: 13),
@@ -268,7 +274,7 @@ class _ClubHomeState extends State<_ClubHome> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                child: const Text('가입'),
+                child: Text(context.tr('가입')),
               ),
             ],
           ),
@@ -339,7 +345,7 @@ class _ClubHomeState extends State<_ClubHome> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '${const {'notice_created': '공지', 'run_created': '러닝 모집', 'run_updated': '러닝 변경', 'run_cancelled': '러닝 취소'}[item['type']] ?? ''} · ${clubDate(item['created_at'])}',
+                    '${{'notice_created': context.tr('공지'), 'run_created': context.tr('러닝 모집'), 'run_updated': context.tr('러닝 변경'), 'run_cancelled': context.tr('러닝 취소')}[item['type']] ?? ''} · ${clubDate(item['created_at'])}',
                     style: TextStyle(color: t.secondary, fontSize: 13),
                   ),
                 ],
@@ -413,7 +419,7 @@ class _ClubHomeState extends State<_ClubHome> {
     final description = club['description'] as String;
     final actions = [
       _action(
-        '공지',
+        context.tr('공지'),
         RunlineIcons.megaphone,
         () => _view(
           ClubNoticesScreen(
@@ -424,7 +430,7 @@ class _ClubHomeState extends State<_ClubHome> {
         ),
       ),
       _action(
-        '멤버',
+        context.tr('멤버'),
         RunlineIcons.people,
         () => _view(
           ClubMembersScreen(
@@ -435,12 +441,12 @@ class _ClubHomeState extends State<_ClubHome> {
         ),
       ),
       _action(
-        '클럽 러닝',
+        context.tr('클럽 러닝'),
         RunlineIcons.runner,
         () => _view(ClubRunningScreen(clubId: club['id'] as String, api: _api)),
       ),
       _action(
-        '채팅',
+        context.tr('채팅'),
         RunlineIcons.feed,
         () => _view(
           ClubChatScreen(
@@ -479,7 +485,10 @@ class _ClubHomeState extends State<_ClubHome> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '멤버 ${club['member_count']}명 · ${club['region']}',
+                          context.tr('멤버 {0}명 · {1}', {
+                            '0': club['member_count'],
+                            '1': club['region'],
+                          }),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(color: t.secondary, fontSize: 13),
@@ -527,13 +536,13 @@ class _ClubHomeState extends State<_ClubHome> {
         Padding(
           padding: const EdgeInsets.only(top: 8),
           child: Text(
-            '채팅 미확인 수를 불러오지 못했어요. 채팅에서 다시 연결할 수 있어요.',
+            context.tr('채팅 미확인 수를 불러오지 못했어요. 채팅에서 다시 연결할 수 있어요.'),
             style: TextStyle(color: t.secondary, fontSize: 13),
           ),
         ),
       const SizedBox(height: 28),
       Text(
-        '클럽 소식',
+        context.tr('클럽 소식'),
         style: TextStyle(
           color: t.label,
           fontSize: 20,
@@ -561,7 +570,7 @@ class _ClubHomeState extends State<_ClubHome> {
                 children: [
                   Expanded(
                     child: Text(
-                      '클럽',
+                      context.tr('클럽'),
                       style: TextStyle(
                         color: t.label,
                         fontSize: 34,
@@ -572,7 +581,7 @@ class _ClubHomeState extends State<_ClubHome> {
                     ),
                   ),
                   _headerButton(
-                    '내 프로필 편집',
+                    context.tr('내 프로필 편집'),
                     RunlineIcons.person,
                     _busy
                         ? null
@@ -580,12 +589,12 @@ class _ClubHomeState extends State<_ClubHome> {
                   ),
                   if (!_loading && _error == null && club == null) ...[
                     _headerButton(
-                      '클럽 검색',
+                      context.tr('클럽 검색'),
                       RunlineIcons.search,
                       _busy ? null : _search,
                     ),
                     _headerButton(
-                      '클럽 만들기',
+                      context.tr('클럽 만들기'),
                       RunlineIcons.plus,
                       _busy
                           ? null
@@ -599,7 +608,7 @@ class _ClubHomeState extends State<_ClubHome> {
                   ],
                   if (!_loading && _error == null && club != null)
                     IconButton(
-                      tooltip: '클럽 설정',
+                      tooltip: context.tr('클럽 설정'),
                       onPressed: _busy
                           ? null
                           : () => _view(
@@ -633,15 +642,18 @@ class _ClubHomeState extends State<_ClubHome> {
                         controller: _list,
                         onRefresh: _load,
                         emptyText: club == null
-                            ? '검색된 클럽이 없어요.'
-                            : '아직 등록된 클럽 소식이 없어요.',
+                            ? context.tr('검색된 클럽이 없어요.')
+                            : context.tr('아직 등록된 클럽 소식이 없어요.'),
                         itemBuilder: _entry,
                         header: [
                           if (club == null) ...[
                             Text(
                               _query.isEmpty && _region.isEmpty
-                                  ? '클럽에 가입하고 함께 달려보세요.'
-                                  : '검색 결과 · $_query $_region',
+                                  ? context.tr('클럽에 가입하고 함께 달려보세요.')
+                                  : context.tr('검색 결과 · {0} {1}', {
+                                      '0': _query,
+                                      '1': _region,
+                                    }),
                               style: TextStyle(
                                 color: t.secondary,
                                 fontSize: 15,
@@ -656,13 +668,13 @@ class _ClubHomeState extends State<_ClubHome> {
                                     _region = '';
                                     _load();
                                   },
-                                  child: const Text('추천 클럽 보기'),
+                                  child: Text(context.tr('추천 클럽 보기')),
                                 ),
                               ),
                             if (_query.isEmpty && _region.isEmpty) ...[
                               const SizedBox(height: 20),
                               Text(
-                                '추천 클럽',
+                                context.tr('추천 클럽'),
                                 style: TextStyle(
                                   color: t.label,
                                   fontSize: 20,
@@ -717,7 +729,7 @@ class _ClubPublicDetailScreenState extends State<ClubPublicDetailScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('클럽 소개')),
+    appBar: AppBar(title: Text(context.tr('클럽 소개'))),
     body: FutureBuilder<ClubMap>(
       future: _club,
       builder: (context, snapshot) {
@@ -748,13 +760,18 @@ class _ClubPublicDetailScreenState extends State<ClubPublicDetailScreen> {
               club['name'] as String,
               style: Theme.of(context).textTheme.headlineSmall,
             ),
-            Text('${club['region']} · ${club['member_count']}명'),
+            Text(
+              context.tr('{0} · {1}명', {
+                '0': club['region'],
+                '1': club['member_count'],
+              }),
+            ),
             const SizedBox(height: 16),
             Text(club['description'] as String),
             const SizedBox(height: 24),
             FilledButton(
               onPressed: _busy ? null : _join,
-              child: Text(_busy ? '가입 중…' : '즉시 가입'),
+              child: Text(_busy ? context.tr('가입 중…') : context.tr('즉시 가입')),
             ),
           ],
         );

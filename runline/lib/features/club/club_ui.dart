@@ -3,25 +3,26 @@ import 'package:flutter/material.dart';
 import '../../app/runline_tokens.dart';
 import '../../shared/media/runline_api.dart';
 import '../../shared/widgets/runline_icon.dart';
+import '../../app/app_strings.dart';
 
 typedef ClubMap = Map<String, dynamic>;
 
 String clubError(Object error) {
-  if (error is! RunlineApiException) return '요청을 처리하지 못했어요. 다시 시도해주세요.';
-  return const {
-        'ALREADY_IN_CLUB': '이미 가입한 클럽이 있어요. 클럽 홈을 새로고침해주세요.',
-        'CLUB_MEMBERSHIP_REQUIRED': '현재 클럽원만 이용할 수 있어요.',
-        'OWNER_REQUIRED': '클럽장만 이용할 수 있어요.',
-        'OWNER_MUST_TRANSFER_OR_CLOSE': '클럽장을 위임한 뒤 탈퇴해주세요.',
-        'ALREADY_PARTICIPATING': '이미 참가 중인 러닝이에요.',
-        'RUN_NOT_RECRUITING': '모집이 마감됐거나 정원이 찬 러닝이에요.',
-        'RUN_NOT_EDITABLE': '러닝이 시작되었거나 취소되어 변경할 수 없어요.',
-        'RUN_NOT_CANCELLABLE': '러닝이 시작되어 취소할 수 없어요.',
-        'CAPACITY_BELOW_ATTENDANCE': '정원은 현재 참가 인원보다 적게 설정할 수 없어요.',
-        'CREATOR_MUST_CANCEL_RUN': '생성자는 참가 취소 대신 러닝을 취소해주세요.',
-        'ATTACHMENT_LIMIT': '사진과 문서는 공지당 최대 5개까지 첨부할 수 있어요.',
+  if (error is! RunlineApiException) return tr('요청을 처리하지 못했어요. 다시 시도해주세요.');
+  return {
+        'ALREADY_IN_CLUB': tr('이미 가입한 클럽이 있어요. 클럽 홈을 새로고침해주세요.'),
+        'CLUB_MEMBERSHIP_REQUIRED': tr('현재 클럽원만 이용할 수 있어요.'),
+        'OWNER_REQUIRED': tr('클럽장만 이용할 수 있어요.'),
+        'OWNER_MUST_TRANSFER_OR_CLOSE': tr('클럽장을 위임한 뒤 탈퇴해주세요.'),
+        'ALREADY_PARTICIPATING': tr('이미 참가 중인 러닝이에요.'),
+        'RUN_NOT_RECRUITING': tr('모집이 마감됐거나 정원이 찬 러닝이에요.'),
+        'RUN_NOT_EDITABLE': tr('러닝이 시작되었거나 취소되어 변경할 수 없어요.'),
+        'RUN_NOT_CANCELLABLE': tr('러닝이 시작되어 취소할 수 없어요.'),
+        'CAPACITY_BELOW_ATTENDANCE': tr('정원은 현재 참가 인원보다 적게 설정할 수 없어요.'),
+        'CREATOR_MUST_CANCEL_RUN': tr('생성자는 참가 취소 대신 러닝을 취소해주세요.'),
+        'ATTACHMENT_LIMIT': tr('사진과 문서는 공지당 최대 5개까지 첨부할 수 있어요.'),
       }[error.code] ??
-      error.message;
+      tr(error.message);
 }
 
 String clubDate(dynamic value) {
@@ -32,12 +33,12 @@ String clubDate(dynamic value) {
 }
 
 String runStateLabel(dynamic state) =>
-    const {
-      'recruiting': '모집 중',
-      'closed': '모집 마감',
-      'in_progress': '진행 중',
-      'ended': '종료',
-      'cancelled': '취소',
+    {
+      'recruiting': tr('모집 중'),
+      'closed': tr('모집 마감'),
+      'in_progress': tr('진행 중'),
+      'ended': tr('종료'),
+      'cancelled': tr('취소'),
     }[state] ??
     '';
 
@@ -56,11 +57,11 @@ Future<bool> confirmClubAction(
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('취소'),
+                child: Text(context.tr('취소')),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('확인'),
+                child: Text(context.tr('확인')),
               ),
             ],
           );
@@ -74,7 +75,7 @@ Future<bool> confirmClubAction(
 
 void clubMessage(BuildContext context, Object message) =>
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message.toString())));
+        .showSnackBar(SnackBar(content: Text(tr(message.toString()))));
 
 Future<T?> openClubPage<T>(
   BuildContext context,
@@ -125,10 +126,12 @@ class _ClubSessionGateState extends State<ClubSessionGate> {
           !widget.allowAccountSwitch && _account != widget.api.session.userId;
       if (!signedIn || changed) {
         return Scaffold(
-          appBar: AppBar(title: const Text('클럽')),
+          appBar: AppBar(title: Text(context.tr('클럽'))),
           body: Center(
             child: Text(
-              signedIn ? '계정이 변경되었어요. 클럽 홈으로 돌아가주세요.' : '로그인 후 클럽을 이용해주세요.',
+              signedIn
+                  ? context.tr('계정이 변경되었어요. 클럽 홈으로 돌아가주세요.')
+                  : context.tr('로그인 후 클럽을 이용해주세요.'),
             ),
           ),
         );
@@ -233,7 +236,7 @@ class ClubPagedList extends StatelessWidget {
               onPressed: controller.loading
                   ? null
                   : () => controller.load(more: controller.failedMore),
-              child: Text('${controller.error} 다시 시도'),
+              child: Text(context.tr('{0} 다시 시도', {'0': controller.error})),
             ),
           if (controller.loading)
             const Center(child: CircularProgressIndicator()),
@@ -242,7 +245,7 @@ class ClubPagedList extends StatelessWidget {
               controller.cursor != null)
             TextButton(
               onPressed: () => controller.load(more: true),
-              child: const Text('더 보기'),
+              child: Text(context.tr('더 보기')),
             ),
         ],
       ),
@@ -260,7 +263,7 @@ class ClubLoadError extends StatelessWidget {
       padding: const EdgeInsets.all(24),
       child: TextButton(
         onPressed: retry,
-        child: Text('${clubError(error)} 다시 시도'),
+        child: Text(context.tr('{0} 다시 시도', {'0': clubError(error)})),
       ),
     ),
   );

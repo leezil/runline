@@ -7,6 +7,7 @@ import '../../shared/widgets/runline_icon.dart';
 import '../feed/feed_profile_screen.dart';
 import '../feed/widgets/feed_avatar.dart';
 import 'club_ui.dart';
+import '../../app/app_strings.dart';
 
 class ClubMembersScreen extends StatefulWidget {
   const ClubMembersScreen({
@@ -53,14 +54,14 @@ class _ClubMembersScreenState extends State<ClubMembersScreen> {
   Future<void> _manage(ClubMap member, String action) async {
     if (_busy) return;
     final transfer = action == 'transfer';
-    final title = transfer ? '클럽장 위임' : '멤버 강퇴';
+    final title = transfer ? context.tr('클럽장 위임') : context.tr('멤버 강퇴');
     final name = member['nickname'] as String;
     if (!await confirmClubAction(
       context,
       title,
       transfer
-          ? '$name님에게 클럽장을 위임할까요? 위임 후에는 일반 멤버가 됩니다.'
-          : '$name님을 강퇴할까요? 해당 멤버의 예정된 러닝과 참가도 취소됩니다.',
+          ? context.tr('{0}님에게 클럽장을 위임할까요? 위임 후에는 일반 멤버가 됩니다.', {'0': name})
+          : context.tr('{0}님을 강퇴할까요? 해당 멤버의 예정된 러닝과 참가도 취소됩니다.', {'0': name}),
     )) {
       return;
     }
@@ -138,7 +139,7 @@ class _ClubMembersScreenState extends State<ClubMembersScreen> {
                         shape: BoxShape.circle,
                       ),
                       child: Text(
-                        '나',
+                        context.tr('나'),
                         style: TextStyle(
                           color: t.onStrong,
                           fontSize: 11,
@@ -151,18 +152,21 @@ class _ClubMembersScreenState extends State<ClubMembersScreen> {
               ),
             ),
             if (member['role'] == 'owner') ...[
-              const ClubPill('클럽장'),
+              ClubPill(context.tr('클럽장')),
               const SizedBox(width: 8),
             ],
             if (_owner && !me)
               PopupMenuButton<String>(
                 enabled: !_busy,
-                tooltip: '멤버 관리',
+                tooltip: context.tr('멤버 관리'),
                 iconColor: t.secondary,
                 onSelected: (action) => _manage(member, action),
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'transfer', child: Text('클럽장 위임')),
-                  PopupMenuItem(value: 'kick', child: Text('강퇴')),
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'transfer',
+                    child: Text(context.tr('클럽장 위임')),
+                  ),
+                  PopupMenuItem(value: 'kick', child: Text(context.tr('강퇴'))),
                 ],
               )
             else
@@ -178,7 +182,7 @@ class _ClubMembersScreenState extends State<ClubMembersScreen> {
     final t = context.tokens;
     return Scaffold(
       backgroundColor: t.bg,
-      appBar: clubAppBar(context, '멤버'),
+      appBar: clubAppBar(context, context.tr('멤버')),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(
@@ -194,7 +198,7 @@ class _ClubMembersScreenState extends State<ClubMembersScreen> {
                   textInputAction: TextInputAction.search,
                   style: TextStyle(color: t.label, fontSize: 17),
                   decoration: InputDecoration(
-                    hintText: '이름으로 찾기',
+                    hintText: context.tr('이름으로 찾기'),
                     hintStyle: TextStyle(color: t.secondary, fontSize: 17),
                     counterText: '',
                     filled: true,
@@ -206,7 +210,7 @@ class _ClubMembersScreenState extends State<ClubMembersScreen> {
                       borderSide: BorderSide.none,
                     ),
                     prefixIcon: IconButton(
-                      tooltip: '멤버 검색',
+                      tooltip: context.tr('멤버 검색'),
                       onPressed: _busy ? null : _find,
                       icon: RunlineIcon(
                         RunlineIcons.search,
@@ -222,7 +226,7 @@ class _ClubMembersScreenState extends State<ClubMembersScreen> {
               Expanded(
                 child: ClubPagedList(
                   controller: _list,
-                  emptyText: '검색된 멤버가 없어요.',
+                  emptyText: context.tr('검색된 멤버가 없어요.'),
                   itemBuilder: _member,
                 ),
               ),
