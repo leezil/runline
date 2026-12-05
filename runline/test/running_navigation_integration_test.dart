@@ -352,7 +352,7 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
-  test('render layers keep free trails green, route trails purple, and passage solid blue', () {
+  test('render layers keep run trails solid and route lines translucent', () {
     final track = [const LatLng(0, 0), const LatLng(0, .001)];
     final free = runningMapLines(
       route: [],
@@ -375,7 +375,9 @@ void main() {
       routeBlue,
     ]);
     expect(route[1].color.a, closeTo(0.4, 0.001));
-    expect(route[2].color.a, 1);
+    // 루트 선(통과 구간 포함)은 약 35% 반투명, 달린 선은 불투명
+    expect(route[2].color.a, closeTo(0.35, 0.01));
+    expect(route[0].color.a, 1);
     expect(route[1].width, route[2].width);
   });
 }

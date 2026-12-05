@@ -3,8 +3,9 @@ import 'package:kakao_map_sdk/kakao_map_sdk.dart' show LatLng;
 
 import '../../features/running/running_location.dart';
 
-// 루트 선은 시안의 브랜드 핑크 (RunlinePalette.accent). 이름은 기존 참조를 그대로 두기 위해 유지한다.
-const routeBlue = Color(0xFFFF6EF0);
+// 루트 선은 반투명 브랜드 핑크(약 35%)로, 진한 핑크인 달린 선과 구분한다.
+// 이름은 기존 참조를 그대로 두기 위해 유지한다.
+const routeBlue = Color(0x59FF6EF0);
 const pendingRouteBlue = Color(0x66FF6EF0);
 // 실제로 달린 선도 시안대로 브랜드 핑크. 이름은 기존 참조를 그대로 두기 위해 유지한다.
 const passageGreen = Color(0xFFFF6EF0);
