@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
 
-import 'package:kakao_map_sdk/kakao_map_sdk.dart' show LatLng;
-
 import '../../app/runline_tokens.dart';
 import '../../features/feed/widgets/feed_avatar.dart';
 import '../../features/route/route_screen.dart' show recordTitle;
 import '../../features/running/history/running_history_repository.dart';
 import '../../features/running/history/running_record.dart';
 import '../widgets/coming_soon.dart';
-import '../widgets/route_thumbnail.dart';
+import '../widgets/record_thumbnail.dart';
 import '../widgets/runline_icon.dart';
 
 import 'image_optimizer.dart';
@@ -277,10 +275,6 @@ class _ImageComposeScreenState extends State<ImageComposeScreen> {
 
   Widget _recordCard(RunningRecord record) {
     final t = context.tokens;
-    final route = record.route?.coordinates;
-    final path = route != null && route.length > 1
-        ? route
-        : [for (final p in record.points) LatLng(p.latitude, p.longitude)];
     final date = record.startedAt.toLocal();
     return SizedBox(
       width: 132,
@@ -297,13 +291,7 @@ class _ImageComposeScreenState extends State<ImageComposeScreen> {
               SizedBox(
                 height: 84,
                 width: double.infinity,
-                child: RouteThumbnail(
-                  coordinates: path,
-                  background: t.mapBg,
-                  line: t.accent,
-                  outline: t.tint,
-                  strokeWidth: 3,
-                ),
+                child: RecordThumbnail(record: record),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),

@@ -17,6 +17,11 @@ import 'running_history_test.dart' show historyFixture;
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'running_navigation_integration_test.dart' show course, epoch, point;
+
+import 'package:runline/shared/widgets/record_thumbnail.dart';
+import 'package:runline/app/app_theme.dart';
+
 import 'package:runline/app/app_preferences.dart';
 import 'package:runline/main.dart';
 import 'package:runline/shared/widgets/app_segmented.dart';
@@ -161,6 +166,47 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('러닝 기록 상세'), findsOneWidget);
   });
+
+  // ── 러닝 기록 썸네일 ──
+  Future<void> pumpThumb(
+    WidgetTester tester,
+    RunningRecord r,
+    ThemeData theme,
+  ) => tester.pumpWidget(
+    MaterialApp(
+      theme: theme,
+      home: Center(
+        child: SizedBox(
+          width: 120,
+          height: 90,
+          child: RecordThumbnail(record: r),
+        ),
+      ),
+    ),
+  );
+
+  for (final theme in [AppTheme.light, AppTheme.dark]) {
+    testWidgets('thumbnail draws map backdrop and paths '
+        '(${theme.brightness.name})', (tester) async {
+      for (final r in [
+        _thumbRecord(withRoute: true),
+        _thumbRecord(withRoute: true, withTrack: false),
+        _thumbRecord(),
+      ]) {
+        await pumpThumb(tester, r, theme);
+        expect(find.byKey(const Key('record-thumbnail-empty')), findsNothing);
+        expect(find.byType(CustomPaint), findsWidgets);
+        expect(tester.takeException(), isNull);
+      }
+    });
+
+    testWidgets('thumbnail without GPS shows the empty running label '
+        '(${theme.brightness.name})', (tester) async {
+      await pumpThumb(tester, _thumbRecord(withTrack: false), theme);
+      expect(find.byKey(const Key('record-thumbnail-empty')), findsOneWidget);
+      expect(find.text('이동 기록 없음'), findsOneWidget);
+    });
+  }
 }
 
 class _TestAuthentication implements TabAuthentication {
@@ -174,3 +220,17 @@ class _TestAuthentication implements TabAuthentication {
     signedIn = true;
   }
 }
+
+RunningRecord _thumbRecord({bool withRoute = false, bool withTrack = true}) =>
+    RunningRecord(
+      id: 'thumb',
+      startedAt: epoch,
+      updatedAt: epoch,
+      revision: 1,
+      status: RunningStatus.finished,
+      activeTime: const Duration(minutes: 1),
+      distanceMeters: withTrack ? 60 : 0,
+      points: withTrack ? [point(0, 0), point(30, 10), point(60, 20)] : [],
+      segmentStarts: withTrack ? [0] : [],
+      route: withRoute ? course() : null,
+    );

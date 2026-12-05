@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:kakao_map_sdk/kakao_map_sdk.dart' show LatLng;
 
 import '../../app/app_spacing.dart';
 import '../../app/runline_tokens.dart';
 import '../../shared/widgets/app_empty_state.dart';
 import '../../shared/widgets/coming_soon.dart';
-import '../../shared/widgets/route_thumbnail.dart';
+import '../../shared/widgets/record_thumbnail.dart';
 import '../../shared/widgets/runline_icon.dart';
 import '../running/history/running_history_repository.dart';
 import '../running/history/running_record.dart';
@@ -449,19 +448,16 @@ String _duration(Duration duration) {
   return h > 0 ? '$h:$m:$s' : '$m:$s';
 }
 
-/// 썸네일에 그릴 좌표: 따라 달린 루트가 있으면 루트, 없으면 실제로 달린 GPS 경로.
-List<LatLng> _pathOf(RunningRecord record) {
-  final route = record.route?.coordinates;
-  if (route != null && route.length > 1) return route;
-  return [for (final p in record.points) LatLng(p.latitude, p.longitude)];
-}
-
 class _Thumbnail extends StatelessWidget {
   const _Thumbnail({
     required this.record,
     required this.radius,
     this.strokeWidth = 3,
+    this.compact = false,
   });
+
+  /// 작은 칸(목록 행)이면 빈 상태에서 아이콘만 보여준다.
+  final bool compact;
 
   final RunningRecord record;
   final double radius;
@@ -475,12 +471,10 @@ class _Thumbnail extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          RouteThumbnail(
-            coordinates: _pathOf(record),
-            background: t.mapBg,
-            line: t.accent,
-            outline: t.tint,
+          RecordThumbnail(
+            record: record,
             strokeWidth: strokeWidth,
+            compact: compact,
           ),
           if (record.route != null)
             Positioned(
@@ -532,7 +526,7 @@ class _RouteRow extends StatelessWidget {
           children: [
             SizedBox.square(
               dimension: 60,
-              child: _Thumbnail(record: record, radius: 12),
+              child: _Thumbnail(record: record, radius: 12, compact: true),
             ),
             const SizedBox(width: AppSpacing.sm),
             Expanded(

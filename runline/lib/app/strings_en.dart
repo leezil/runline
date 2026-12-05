@@ -894,4 +894,6 @@ const stringsEn = <String, String>{
   '코스 {0} / {1}km 통과': "{0} / {1} km of the course done",
   '선택 코스 {0}': "Selected course {0}",
   '달성': "Done",
+  // ── 기록 썸네일 ──
+  '이동 기록 없음': "No route recorded",
 };
