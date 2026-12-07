@@ -9,6 +9,7 @@ import 'drawing_controller.dart';
 import 'drawing_presets.dart';
 import 'route_generation_screen.dart';
 import '../../app/app_strings.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 
 /// 루트 그리기 1단계. 기준 시안: docs/design/RUNLINE_screens/06_draw_step1.png
 class RouteDrawingScreen extends StatefulWidget {

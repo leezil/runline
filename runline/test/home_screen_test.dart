@@ -279,6 +279,32 @@ void main() {
     );
   }
 
+  testWidgets('START is centered between the recent route and bottom actions', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await saveRouteRun(course());
+
+    final recentRoute = find.byKey(const Key('home-recent-route-card'));
+    final start = find.byKey(const Key('home-start-button'));
+    final actions = find.widgetWithText(TextButton, '루트 그리기');
+
+    for (final height in [740.0, 1080.0]) {
+      tester.view.physicalSize = Size(390, height);
+      await tester.pumpWidget(const RunlineApp());
+      await tester.pumpAndSettle();
+
+      final above =
+          tester.getTopLeft(start).dy - tester.getBottomLeft(recentRoute).dy;
+      final below =
+          tester.getTopLeft(actions).dy - tester.getBottomLeft(start).dy;
+      expect(above, greaterThan(0));
+      expect(above, closeTo(below, 0.1), reason: 'At height $height');
+    }
+  });
+
   testWidgets('run again opens the route start screen with the saved course', (
     tester,
   ) async {

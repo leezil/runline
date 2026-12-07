@@ -39,11 +39,6 @@ class _HomeScreenState extends State<HomeScreen> {
   /// 목표를 저장한 적이 있을 때만 진행 카드를 보여준다.
   bool _goalSaved = false;
 
-  /// START 영역(위 여백 32 + START 176 + 아래 여백 24 + 남는 공간)의 최대 높이.
-  /// 393×852에서는 최근 루트 카드가 없고 목표 카드가 작아도 남는 공간이 이보다 작아
-  /// 하단 버튼이 탭바 위 16pt(시안 pb 99 - 탭바 83)에 붙는다. 더 긴 창에서만 상한이 걸린다.
-  static const _maxStartAreaHeight = 420.0;
-
   /// 이번 주(월~일) 완료 기록의 거리 합(km)과 러닝 횟수.
   late Future<({double km, int runs})> _weekly;
   late Future<bool> _hasAnyRecord;
@@ -275,27 +270,15 @@ class _HomeScreenState extends State<HomeScreen> {
                           );
                         },
                       ),
-                      // 핵심 액션은 엄지 영역(화면 하단)으로 내리되, 세로로 긴 창에서
-                      // 카드와 START 사이가 너무 벌어지지 않도록 영역 높이에 상한을 둔다.
-                      Flexible(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(
-                            maxHeight: _maxStartAreaHeight,
-                          ),
-                          child: Align(
-                            alignment: Alignment.bottomCenter,
-                            child: Padding(
-                              padding: const EdgeInsets.only(
-                                top: AppSpacing.xl,
-                                bottom: AppSpacing.lg,
-                              ),
-                              child: _StartButton(
-                                onPressed: () => Navigator.of(context)
-                                    .push<void>(
-                                      MaterialPageRoute(
-                                        builder: (_) => const RunningScreen(),
-                                      ),
-                                    ),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 28),
+                          child: Center(
+                            child: _StartButton(
+                              onPressed: () => Navigator.of(context).push<void>(
+                                MaterialPageRoute(
+                                  builder: (_) => const RunningScreen(),
+                                ),
                               ),
                             ),
                           ),
@@ -787,6 +770,7 @@ class _RecentRouteCard extends StatelessWidget {
     final date = record.startedAt.toLocal();
     final radius = BorderRadius.circular(AppRadius.md);
     return Container(
+      key: const Key('home-recent-route-card'),
       padding: const EdgeInsets.fromLTRB(10, 10, 8, 10),
       decoration: BoxDecoration(
         borderRadius: radius,
