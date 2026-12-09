@@ -38,6 +38,14 @@ class RunningRecord {
   final RunningGoal? goal;
   final RecommendedRoute? route;
   final RoutePassage? passage;
+  bool? get goalAchieved => route != null
+      ? null
+      : switch (goal) {
+          DistanceGoal(:final distanceKm) =>
+            distanceMeters >= distanceKm * 1000,
+          DurationGoal(:final duration) => activeTime >= duration,
+          null => null,
+        };
   bool get isFinished => status == RunningStatus.finished;
   double? get courseProgress => _navigation?.progress;
   bool? get courseCompleted => _navigation?.completed;

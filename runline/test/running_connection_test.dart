@@ -59,7 +59,7 @@ void main() {
   );
 
   testWidgets(
-    'unfinished record is offered and restored paused before any GPS subscription',
+    'legacy unfinished records do not interrupt a fresh run',
     (tester) async {
       final history = FakeRunningHistory();
       await history.save(historyFixture());
@@ -75,24 +75,15 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('미완료 러닝'), findsOneWidget);
-      expect(source.subscriptions, 0);
-      await tester.tap(find.text('이어서 진행'));
-      await tester.pumpAndSettle();
-      expect(timer.status, RunningStatus.paused);
-      expect(find.text('00:10'), findsOneWidget);
-      expect(find.text('0.03 km'), findsOneWidget);
-      expect(find.text('목표 5.00 km'), findsOneWidget);
-      expect(source.subscriptions, 0);
+      expect(find.text('미완료 러닝'), findsNothing);
+      expect(timer.status, RunningStatus.running);
+      expect(timer.elapsed, Duration.zero);
+      expect(source.subscriptions, 1);
       await tester.tap(find.text('종료'));
       await tester.pumpAndSettle();
-      expect(timer.status, RunningStatus.paused);
-      await tester.longPress(find.text('종료'));
-      await tester.pumpAndSettle();
       final saved = (await history.list(finished: true)).single;
-      expect(saved.id, 'test-session');
-      expect(saved.distanceMeters, 30);
-      expect(await history.list(finished: false), isEmpty);
+      expect(saved.id, isNot('test-session'));
+      expect(saved.distanceMeters, 0);
       await tester.pumpWidget(const SizedBox.shrink());
       await source.controller.close();
     },
@@ -115,6 +106,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(timer.status, RunningStatus.running);
+    await tester.tap(find.text('종료'));
+    await tester.pumpAndSettle();
     expect(find.byKey(const Key('running-storage-error')), findsOneWidget);
     history.failWrites = false;
     await tester.tap(find.text('저장 다시 시도'));
