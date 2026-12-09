@@ -65,7 +65,9 @@ runs.get('/', async (c) => {
 	const after = c.req.query('after');
 	if (after && !validId(after)) throw invalid();
 	const { rows } = await withDatabase(c.env.HYPERDRIVE.connectionString, (client) =>
-		client.query(`SELECT ${summary} FROM runline_runs r WHERE user_id=$1 AND client_run_id > $2 ORDER BY client_run_id LIMIT 101`, [
+		client.query(`SELECT ${summary}, CASE WHEN NULLIF(d.route, 'null'::jsonb) IS NULL THEN d.goal END AS goal
+      FROM runline_runs r JOIN runline_run_details d ON d.run_id=r.id
+      WHERE r.user_id=$1 AND r.client_run_id > $2 ORDER BY r.client_run_id LIMIT 101`, [
 			c.get('userId'),
 			after ?? '',
 		]),
