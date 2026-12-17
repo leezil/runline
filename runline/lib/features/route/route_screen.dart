@@ -1,229 +1,252 @@
-import 'package:flutter/material.dart';
+import 'dart:math' as math;
 
-import '../../app/app_colors.dart';
+import 'package:flutter/material.dart';
+import 'package:kakao_map_sdk/kakao_map_sdk.dart' show LatLng;
+
 import '../../app/app_spacing.dart';
-import '../../shared/widgets/app_card.dart';
+import '../route_recommendation/recommended_route.dart';
 import 'route_detail_screen.dart';
+import 'saved_routes.dart';
+
+enum _RouteSort { newest, distance, name }
 
 class RouteScreen extends StatefulWidget {
-  const RouteScreen({super.key});
+  const RouteScreen({super.key, this.savedRoutes});
+
+  final SavedRoutes? savedRoutes;
 
   @override
   State<RouteScreen> createState() => _RouteScreenState();
 }
 
 class _RouteScreenState extends State<RouteScreen> {
-  DateTime _selectedDate = DateTime.now();
-  String _sortOrder = '최근 저장순';
+  late final _repository = widget.savedRoutes ?? SavedRoutes.instance;
+  late Future<List<RecommendedRoute>> _routes;
+  _RouteSort _sort = _RouteSort.newest;
 
-  Future<void> _selectDate() async {
-    final pickedDate = await showDatePicker(
-      context: context,
-      initialDate: _selectedDate,
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2030),
-    );
-    if (mounted && pickedDate != null) {
-      setState(() => _selectedDate = pickedDate);
-    }
+  @override
+  void initState() {
+    super.initState();
+    _routes = _repository.list();
+    _repository.changes.addListener(_reload);
+  }
+
+  void _reload() {
+    final routes = _repository.list();
+    setState(() {
+      _routes = routes;
+    });
   }
 
   @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
+  void dispose() {
+    _repository.changes.removeListener(_reload);
+    super.dispose();
+  }
 
-    return ListView(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      children: [
-        const SizedBox(height: AppSpacing.md),
-        Row(
-          children: [
-            Expanded(child: Text('내 루트', style: textTheme.headlineMedium)),
-            IconButton(
-              onPressed: () {},
-              icon: const Icon(Icons.search),
-              tooltip: '루트 검색',
+  List<RecommendedRoute> _sorted(List<RecommendedRoute> routes) =>
+      switch (_sort) {
+        _RouteSort.newest => routes,
+        _RouteSort.distance => [
+          ...routes,
+        ]..sort((a, b) => a.distanceKm.compareTo(b.distanceKm)),
+        _RouteSort.name => [
+          ...routes,
+        ]..sort((a, b) => a.name.compareTo(b.name)),
+      };
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<RecommendedRoute>>(
+    future: _routes,
+    builder: (context, snapshot) {
+      final theme = Theme.of(context).textTheme;
+      final routes = _sorted(snapshot.data ?? const []);
+      return ListView(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        children: [
+          const SizedBox(height: AppSpacing.md),
+          Text('내 루트', style: theme.headlineMedium),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(child: Text('저장한 루트', style: theme.titleMedium)),
+              if (routes.length > 1)
+                DropdownButton<_RouteSort>(
+                  value: _sort,
+                  items: const [
+                    DropdownMenuItem(
+                      value: _RouteSort.newest,
+                      child: Text('최근 저장순'),
+                    ),
+                    DropdownMenuItem(
+                      value: _RouteSort.distance,
+                      child: Text('거리순'),
+                    ),
+                    DropdownMenuItem(
+                      value: _RouteSort.name,
+                      child: Text('이름순'),
+                    ),
+                  ],
+                  onChanged: (sort) {
+                    if (sort != null) setState(() => _sort = sort);
+                  },
+                ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          if (snapshot.hasError)
+            OutlinedButton(
+              onPressed: _reload,
+              child: const Text('저장한 루트 다시 불러오기'),
+            )
+          else if (!snapshot.hasData)
+            const Center(child: CircularProgressIndicator())
+          else if (routes.isEmpty)
+            const Text('경로 생성 결과에서 루트를 저장하면 여기에 표시돼요.')
+          else
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: AppSpacing.sm,
+                mainAxisSpacing: AppSpacing.sm,
+                mainAxisExtent:
+                    112 + MediaQuery.textScalerOf(context).scale(60),
+              ),
+              itemCount: routes.length,
+              itemBuilder: (context, index) {
+                final route = routes[index];
+                return _SavedRouteCard(
+                  key: ValueKey(route.id),
+                  route: route,
+                  repository: _repository,
+                );
+              },
             ),
-          ],
+        ],
+      );
+    },
+  );
+}
+
+class _SavedRouteCard extends StatelessWidget {
+  const _SavedRouteCard({
+    super.key,
+    required this.route,
+    required this.repository,
+  });
+
+  final RecommendedRoute route;
+  final SavedRoutes repository;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Card(
+      margin: EdgeInsets.zero,
+      elevation: 0,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: colors.outlineVariant),
+      ),
+      color: colors.surface,
+      child: InkWell(
+        onTap: () => Navigator.of(context).push<void>(
+          MaterialPageRoute(
+            builder: (_) =>
+                RouteDetailScreen(route: route, repository: repository),
+          ),
         ),
-        const SizedBox(height: AppSpacing.xs),
-        Text('저장한 러닝 루트와 코스를 확인하세요.', style: textTheme.bodyMedium),
-        const SizedBox(height: AppSpacing.md),
-        Row(
-          children: [
-            Expanded(
-              child: SizedBox(
-                height: 48,
-                child: OutlinedButton.icon(
-                  onPressed: _selectDate,
-                  icon: const Icon(Icons.calendar_today_outlined, size: 18),
-                  label: Text(
-                    '${_selectedDate.year}.${_selectedDate.month.toString().padLeft(2, '0')}.${_selectedDate.day.toString().padLeft(2, '0')}',
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.sm),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: colors.primary.withValues(alpha: .07),
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.text,
-                    side: const BorderSide(color: AppColors.border),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                  child: CustomPaint(
+                    painter: _RoutePreviewPainter(
+                      route.coordinates,
+                      colors.primary,
                     ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(width: AppSpacing.xs),
-            Container(
-              height: 48,
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                border: Border.all(color: AppColors.border),
-                borderRadius: BorderRadius.circular(12),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                route.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleSmall,
               ),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<String>(
-                  value: _sortOrder,
-                  icon: const Icon(Icons.keyboard_arrow_down),
-                  items: const [
-                    DropdownMenuItem(value: '최근 저장순', child: Text('최근 저장순')),
-                    DropdownMenuItem(value: '거리순', child: Text('거리순')),
-                    DropdownMenuItem(value: '이름순', child: Text('이름순')),
-                  ],
-                  onChanged: (value) {
-                    if (value != null) setState(() => _sortOrder = value);
-                  },
+              Text(
+                '${route.distanceKm.toStringAsFixed(2)} km',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.onSurfaceVariant,
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-        const SizedBox(height: AppSpacing.lg),
-        Text('저장한 루트', style: textTheme.titleMedium),
-        Text('예시 루트 미리보기', style: textTheme.bodySmall),
-        const SizedBox(height: AppSpacing.sm),
-        GridView.count(
-          crossAxisCount: 2,
-          crossAxisSpacing: AppSpacing.sm,
-          mainAxisSpacing: AppSpacing.sm,
-          mainAxisExtent: 230,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          children: const [
-            _RouteItem(
-              title: '한강 여의도 순환 코스',
-              runDate: '2026.09.21',
-              runType: '자유 러닝',
-              color: AppColors.primary,
-              date: '2026.09.21',
-              distance: '5.1km',
-              duration: '32:40',
-              pace: "6'24\"",
-            ),
-            _RouteItem(
-              title: '남산 둘레길 러닝',
-              runDate: '2026.09.16',
-              runType: '그림 러닝',
-              color: Color(0xFF2E9B6C),
-              date: '2026.09.16',
-              distance: '4.2km',
-              duration: '30:18',
-              pace: "7'13\"",
-            ),
-          ],
-        ),
-      ],
+      ),
     );
   }
 }
 
-class _RouteItem extends StatelessWidget {
-  const _RouteItem({
-    required this.title,
-    required this.runDate,
-    required this.runType,
-    required this.color,
-    required this.date,
-    required this.distance,
-    required this.duration,
-    required this.pace,
-  });
+class _RoutePreviewPainter extends CustomPainter {
+  const _RoutePreviewPainter(this.coordinates, this.color);
 
-  final String title;
-  final String runDate;
-  final String runType;
+  final List<LatLng> coordinates;
   final Color color;
-  final String date;
-  final String distance;
-  final String duration;
-  final String pace;
 
   @override
-  Widget build(BuildContext context) => AppCard(
-    onTap: () => RouteDetailScreen.show(
-      context,
-      title: title,
-      date: date,
-      distance: distance,
-      duration: duration,
-      pace: pace,
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Semantics(
-          label: '$title 지도 미리보기',
-          child: Container(
-            width: double.infinity,
-            height: 100,
-            decoration: BoxDecoration(
-              color: const Color(0xFFE2E5EA),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                const Icon(
-                  Icons.map_outlined,
-                  size: 44,
-                  color: AppColors.subText,
-                ),
-                Positioned(
-                  left: AppSpacing.xs,
-                  top: AppSpacing.xs,
-                  child: Container(
-                    padding: const EdgeInsets.all(AppSpacing.xs),
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(Icons.route_outlined, size: 18, color: color),
-                  ),
-                ),
-                Positioned(
-                  left: 44,
-                  top: 34,
-                  child: Icon(Icons.location_on, size: 24, color: color),
-                ),
-                Positioned(
-                  right: 48,
-                  bottom: 28,
-                  child: Icon(Icons.flag, size: 22, color: color),
-                ),
-              ],
-            ),
-          ),
+  void paint(Canvas canvas, Size size) {
+    const padding = 12.0;
+    if (coordinates.isEmpty || size.shortestSide <= padding * 2) return;
+    final reference = coordinates.first;
+    final longitudeScale = math.cos(reference.latitude * math.pi / 180);
+    final points = [
+      for (final point in coordinates)
+        Offset(
+          (point.longitude - reference.longitude) * longitudeScale,
+          reference.latitude - point.latitude,
         ),
-        const SizedBox(height: AppSpacing.sm),
-        Text(
-          title,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        const SizedBox(height: AppSpacing.xxs),
-        Text('$runDate · $runType', maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
-        const SizedBox(height: AppSpacing.xxs),
-        Text(distance, style: Theme.of(context).textTheme.titleMedium),
-      ],
-    ),
-  );
+    ];
+    var bounds = Rect.fromPoints(Offset.zero, Offset.zero);
+    for (final point in points) {
+      bounds = bounds.expandToInclude(Rect.fromPoints(point, point));
+    }
+    final scale = math.min(
+      (size.width - padding * 2) / bounds.width,
+      (size.height - padding * 2) / bounds.height,
+    );
+    final center = size.center(Offset.zero);
+    final positions = [
+      for (final point in points)
+        scale.isFinite ? center + (point - bounds.center) * scale : center,
+    ];
+    canvas.drawPath(
+      Path()..addPolygon(positions, false),
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+    canvas.drawCircle(positions.first, 3.5, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(covariant _RoutePreviewPainter oldDelegate) =>
+      oldDelegate.coordinates != coordinates || oldDelegate.color != color;
 }
