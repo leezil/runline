@@ -10,6 +10,8 @@ import '../route_drawing/route_flow_header.dart';
 import '../../shared/widgets/runline_map_view.dart';
 import 'recommended_route.dart';
 import '../route_generation/route_api.dart';
+import '../route/saved_routes.dart';
+import '../route/route_title_dialog.dart';
 import '../running/running_screen.dart';
 import '../running/running_goal.dart';
 import '../running/running_location.dart';
@@ -27,6 +29,7 @@ class RouteRecommendationScreen extends StatefulWidget {
     this.result,
     this.searchRadiusLabel,
     this.targetDistanceKm,
+    this.savedRoutes,
   });
 
   final RouteGenerationInput input;
@@ -34,6 +37,7 @@ class RouteRecommendationScreen extends StatefulWidget {
   /// Null is the explicit developer preview; an empty API result stays empty.
   final List<RecommendedRoute>? routes;
   final RouteResult? result;
+  final SavedRoutes? savedRoutes;
 
   /// 1단계에서 고른 검색 범위("1 km")와 목표 거리. 부제 표시용이며 요청에는 쓰지 않는다.
   final String? searchRadiusLabel;
@@ -53,13 +57,40 @@ class _RouteRecommendationScreenState extends State<RouteRecommendationScreen> {
   );
   late RecommendedRoute? _selection = _routes.firstOrNull;
   RecommendedRoute get _selectedRoute => _selection!;
+  bool _saving = false;
+
+  bool get _canUseRoute =>
+      !_preview &&
+      _selection?.canRun == true &&
+      widget.result?.source != 'synthetic';
+
+  Future<void> _saveRoute() async {
+    final route = _selectedRoute;
+    final title = await showRouteTitleDialog(
+      context,
+      initialTitle: route.name,
+      editing: false,
+    );
+    if (!mounted || title == null) return;
+    setState(() => _saving = true);
+    String message;
+    try {
+      final added = await (widget.savedRoutes ?? SavedRoutes.instance).save(
+        route,
+        title: title,
+      );
+      message = added ? '저장한 루트에 추가했어요.' : '이미 저장한 루트예요.';
+    } catch (_) {
+      message = '루트를 저장하지 못했어요. 다시 시도해 주세요.';
+    }
+    if (!mounted) return;
+    setState(() => _saving = false);
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(context.tr(message))));
+  }
 
   // 시작 조건과 이동은 기존 그대로
-  VoidCallback? get _onStart =>
-      _preview ||
-          _selection == null ||
-          !_selectedRoute.canRun ||
-          widget.result?.source == 'synthetic'
+  VoidCallback? get _onStart => !_canUseRoute
       ? null
       : () => Navigator.of(context).push<void>(
           MaterialPageRoute(
@@ -210,10 +241,31 @@ class _RouteRecommendationScreenState extends State<RouteRecommendationScreen> {
               child: SizedBox(
                 width: double.infinity,
                 height: 50,
-                child: FilledButton(
-                  key: const Key('route-running-start'),
-                  onPressed: _onStart,
-                  child: Text(context.tr('이 루트로 러닝 시작')),
+                child: Row(
+                  key: const Key('route-actions'),
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (_canUseRoute) ...[
+                      Expanded(
+                        child: OutlinedButton(
+                          key: const Key('route-save'),
+                          onPressed: _saving ? null : _saveRoute,
+                          child: Text(
+                            _saving ? context.tr('저장 중…') : context.tr('루트 저장'),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                    ],
+                    Expanded(
+                      flex: 2,
+                      child: FilledButton(
+                        key: const Key('route-running-start'),
+                        onPressed: _onStart,
+                        child: Text(context.tr('이 루트로 러닝 시작')),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),

@@ -116,74 +116,35 @@ void main() {
     },
   );
 
-  test('unfinished session restores paused, excludes downtime and starts a fresh GPS segment', () async {
-    var active = Duration.zero;
-    final source = FakeRunningLocation();
-    final run = RunningController(
-      location: source,
-      timer: RunningTimer(now: () => active),
-      now: () => historyEpoch.add(const Duration(hours: 1)).add(active),
-    );
-    run.restore(historyFixture());
-    expect(run.timer.status, RunningStatus.paused);
-    expect(run.timer.elapsed, const Duration(seconds: 10));
-    expect(run.pace, "05'33\"");
-    final repository = RunningHistoryRepository(
-      await databaseFactoryMemory.openDatabase('recover'),
-    );
-    final recorder = RunningSessionRecorder(
-      run: run,
-      repository: repository,
-      restored: historyFixture(),
-    );
-    try {
-      await run.startOrResume();
-      source.controller.add(
-        GpsPoint(1, 0, 3, historyEpoch.add(const Duration(hours: 1))),
-      );
-      expect(run.measurement.distanceMeters, 30);
-      active += const Duration(seconds: 5);
-      source.controller.add(
-        GpsPoint(
-          1.0001,
-          0,
-          3,
-          historyEpoch.add(const Duration(hours: 1, seconds: 5)),
-        ),
-      );
-      await run.finish();
-      await recorder.flush();
-      final saved = (await repository.list(finished: true)).single;
-      expect(saved.id, 'test-session');
-      expect(saved.activeTime, const Duration(seconds: 15));
-      expect(saved.distanceMeters, closeTo(41.119, 0.01));
-      expect(saved.segmentStarts, [0, 2]);
-    } finally {
-      recorder.dispose();
-      run.dispose();
-      await source.controller.close();
-      await repository.close();
-    }
+  test('goals are evaluated at the exact distance or active-time threshold', () {
+    final base = historyFixture().toJson();
+    RunningRecord record(Map<String, Object?> goal) =>
+        RunningRecord.fromJson({...base, 'goal': goal});
+    expect(record({'distanceKm': .03}).goalAchieved, true);
+    expect(record({'distanceKm': .031}).goalAchieved, false);
+    expect(record({'microseconds': 10000000}).goalAchieved, true);
+    expect(record({'microseconds': 10000001}).goalAchieved, false);
   });
 
-  test('recorder checkpoints transitions, retries failures and preserves unfinished on exit', () async {
+  test('recorder saves only on finish and retries failed writes', () async {
     final source = FakeRunningLocation();
     final repository = FakeRunningHistory()..failWrites = true;
     final run = RunningController(location: source, timer: RunningTimer());
     final recorder = RunningSessionRecorder(run: run, repository: repository);
     await run.startOrResume();
+    expect(repository.records, isEmpty);
+    await run.finish();
     await recorder.flush();
     expect(recorder.hasSaveError, isTrue);
     repository.failWrites = false;
-    recorder.checkpoint();
+    recorder.retrySave();
     await recorder.flush();
     expect(recorder.hasSaveError, isFalse);
     recorder.dispose();
     run.dispose();
     await recorder.flush();
-    final saved = (await repository.list(finished: false)).single;
-    expect(saved.status, RunningStatus.paused);
-    expect(await repository.list(finished: true), isEmpty);
+    expect(await repository.list(finished: false), isEmpty);
+    expect((await repository.list(finished: true)).single.status, RunningStatus.finished);
     await source.controller.close();
   });
 }

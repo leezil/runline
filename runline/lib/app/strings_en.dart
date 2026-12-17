@@ -135,6 +135,9 @@ const stringsEn = <String, String>{
   '목표 {0}km 러닝': "{0} km goal run",
   '목표 {0}분 러닝': "{0} min goal run",
   '목표 러닝': "Goal run",
+  '다음에 다시 도전해봐요!': "Give it another try next time!",
+  '목표 러닝 · 달성': "Goal run · Achieved",
+  '목표 러닝 · 미달성': "Goal run · Not achieved",
   '러닝 시작': "Start run",
   '시작': "Start",
 
@@ -896,4 +899,20 @@ const stringsEn = <String, String>{
   '달성': "Done",
   // ── 기록 썸네일 ──
   '이동 기록 없음': "No route recorded",
+  // 저장한 루트
+  '이 코스로 달리기': "Run this course",
+  '저장한 루트': "Saved route",
+  '코스 거리': "Course distance",
+  '루트 저장': "Save route",
+  '루트 제목': "Route title",
+  '루트 제목 수정': "Edit route title",
+  '제목을 입력해 주세요.': "Please enter a title.",
+  '제목을 수정하지 못했어요. 다시 시도해 주세요.': "Couldn't update the title. Please try again.",
+  '저장한 루트에 추가했어요.': "Added to saved routes.",
+  '이미 저장한 루트예요.': "This route is already saved.",
+  '루트를 저장하지 못했어요. 다시 시도해 주세요.': "Couldn't save the route. Please try again.",
+  '저장한 루트 다시 불러오기': "Reload saved routes",
+  '아직 저장한 루트가 없어요': "No saved routes yet",
+  '경로 생성 결과에서 루트를 저장하면 여기에 표시돼요.':
+      "Routes you save from generated results appear here.",
 };

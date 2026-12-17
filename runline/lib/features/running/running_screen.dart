@@ -21,7 +21,6 @@ import 'running_controller.dart';
 import 'running_location.dart';
 import '../route_recommendation/recommended_route.dart';
 import 'history/running_history_repository.dart';
-import 'history/running_record.dart';
 import 'history/running_session_recorder.dart';
 import 'history/running_record_detail_screen.dart';
 import '../../app/app_strings.dart';
@@ -58,7 +57,7 @@ class _RunningScreenState extends State<RunningScreen>
     with WidgetsBindingObserver {
   late final RunningTimer _timer;
   late final RunningController _run;
-  RecommendedRoute? _route;
+  RecommendedRoute? get _route => widget.selectedRoute;
   RunningSessionRecorder? _recorder;
   bool _loadingHistory = true;
   bool _storageError = false;
@@ -81,50 +80,18 @@ class _RunningScreenState extends State<RunningScreen>
       goal: widget.goal,
       route: widget.selectedRoute,
     );
-    _route = widget.selectedRoute;
     WidgetsBinding.instance.addObserver(this);
     _initializeHistory();
   }
 
   Future<void> _initializeHistory() async {
-    RunningRecord? restored;
     try {
       final repository = widget.history ?? await RunningHistory.open();
-      final unfinished = await repository.list(finished: false);
       if (!mounted || _timer.status == RunningStatus.finished) return;
-      if (unfinished.isNotEmpty) {
-        final recover = await showDialog<bool>(
-          context: context,
-          barrierDismissible: false,
-          builder: (context) => AlertDialog(
-            title: Text(context.tr('미완료 러닝')),
-            content: Text(
-              context.tr('저장된 러닝을 이어서 진행할까요? 복구 후 재개를 누르면 GPS를 다시 확인합니다.'),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text(context.tr('새 러닝')),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: Text(context.tr('이어서 진행')),
-              ),
-            ],
-          ),
-        );
-        if (!mounted || _timer.status == RunningStatus.finished) return;
-        if (recover == true) {
-          restored = unfinished.first;
-          _run.restore(restored);
-          _route = restored.route;
-        }
-      }
       _recorder = RunningSessionRecorder(
         run: _run,
         repository: repository,
         route: _route,
-        restored: restored,
       )..addListener(_historyChanged);
     } catch (_) {
       // Storage failure must not crash tracking or expose a raw database error.
@@ -132,7 +99,7 @@ class _RunningScreenState extends State<RunningScreen>
     }
     if (!mounted || _timer.status == RunningStatus.finished) return;
     setState(() => _loadingHistory = false);
-    if (restored == null && _foreground) await _run.startOrResume();
+    if (_foreground) await _run.startOrResume();
   }
 
   void _historyChanged() {
@@ -152,7 +119,7 @@ class _RunningScreenState extends State<RunningScreen>
           route: _route,
         )..addListener(_historyChanged);
       }
-      _recorder!.checkpoint();
+      _recorder!.retrySave();
       await _recorder!.flush();
       if (mounted) setState(() => _storageError = _recorder!.hasSaveError);
     } catch (_) {
@@ -252,9 +219,8 @@ class _RunningScreenState extends State<RunningScreen>
         state == AppLifecycleState.hidden) {
       if (!_foreground) return;
       _foreground = false;
-      if (supportsBackgroundRunning && _timer.status == RunningStatus.running) {
-        _recorder?.checkpoint();
-      } else {
+      if (!supportsBackgroundRunning ||
+          _timer.status != RunningStatus.running) {
         _run.pause();
       }
     } else if (state == AppLifecycleState.resumed) {
@@ -612,7 +578,14 @@ class _RunningScreenState extends State<RunningScreen>
           onPopInvokedWithResult: (didPop, _) async {
             if (didPop) return;
             final leave = await _confirmLeave();
-            if (leave && mounted) Navigator.of(this.context).pop();
+            if (!leave || !mounted) return;
+            // 시작한 루트 러닝은 나가면 러닝을 끝내고 결과 화면을 보여준다.
+            // (완주하지 못한 루트 러닝은 기록하지 않는다.)
+            if (nav != null && _run.hasStarted) {
+              _finish();
+            } else {
+              Navigator.of(this.context).pop();
+            }
           },
           child: AnnotatedRegion<SystemUiOverlayStyle>(
             // 루트 러닝은 밝은 지도 위라 상태 표시줄 글자를 어둡게 둔다.
@@ -738,6 +711,13 @@ class _RunningScreenState extends State<RunningScreen>
               ),
               const SizedBox(height: 2),
               Text(detail, style: TextStyle(color: t.secondary, fontSize: 15)),
+            ],
+            if (nav != null && !nav.completed) ...[
+              const SizedBox(height: 2),
+              Text(
+                context.tr('다음에 다시 도전해봐요!'),
+                style: TextStyle(color: t.secondary, fontSize: 15),
+              ),
             ],
             const SizedBox(height: AppSpacing.md),
             _ResultStats(
@@ -877,7 +857,12 @@ class _RunningScreenState extends State<RunningScreen>
       return PopScope<void>(
         canPop: false,
         onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _returnHome();
+          if (didPop) return;
+          if (finished) {
+            _returnHome();
+          } else {
+            _finish();
+          }
         },
         child: screen,
       );

@@ -191,7 +191,9 @@ class _MainShellState extends State<MainShell> {
           index: _currentIndex,
           children: [
             for (var index = 0; index < _screens.length; index++)
-              if (!_requiresLogin(index) || _hasSession)
+              if (index == 0 && _currentIndex != index)
+                const SizedBox.shrink()
+              else if (!_requiresLogin(index) || _hasSession)
                 _screens[index]
               else
                 const SizedBox.shrink(),

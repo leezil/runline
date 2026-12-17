@@ -95,6 +95,46 @@ class RecordThumbnail extends StatelessWidget {
   }
 }
 
+/// 저장한 루트 썸네일: [RecordThumbnail]과 같은 지도 느낌 배경 위에 코스 모양만 그린다.
+class RouteThumbnail extends StatelessWidget {
+  const RouteThumbnail({
+    super.key,
+    required this.id,
+    required this.coordinates,
+    this.strokeWidth = 3,
+  });
+
+  final String id;
+  final List<LatLng> coordinates;
+  final double strokeWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return RepaintBoundary(
+      child: CustomPaint(
+        painter: _ThumbnailPainter(
+          backdrop: MapBackdrop.forId(id),
+          course: coordinates.length > 1 ? coordinates : const [],
+          track: const [],
+          colors: _ThumbnailColors(
+            background: t.mapBg,
+            road: t.mapRoad,
+            park: t.mapPark,
+            river: t.mapRiver,
+            // 달린 길이 없으므로 코스를 진한 색으로 그린다.
+            course: t.accent,
+            track: t.accent,
+            outline: t.tint,
+          ),
+          strokeWidth: strokeWidth,
+        ),
+        child: const SizedBox.expand(),
+      ),
+    );
+  }
+}
+
 class _ThumbnailColors {
   const _ThumbnailColors({
     required this.background,

@@ -458,7 +458,12 @@ class _RecordRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    record.route?.name ?? context.tr('자유 러닝'),
+                    record.route?.name ??
+                        switch (record.goalAchieved) {
+                          true => context.tr('목표 러닝 · 달성'),
+                          false => context.tr('목표 러닝 · 미달성'),
+                          null => context.tr('자유 러닝'),
+                        },
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(

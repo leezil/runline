@@ -219,11 +219,15 @@ void main() {
         find.text('출발지 반경 1.5 km 안에서 6.5 km에 가까운 길 1개를 찾았어요'),
         findsOneWidget,
       );
-      final button = tester.getRect(
-        find.byKey(const Key('route-running-start')),
+      // 하단 버튼 줄(루트 저장 + 러닝 시작)이 최대 폭을 유지한다.
+      final actions = tester.getRect(find.byKey(const Key('route-actions')));
+      expect(actions.width, 600);
+      expect(actions.center.dx, 700);
+      expect(
+        tester.getRect(find.byKey(const Key('route-running-start'))).right,
+        actions.right,
       );
-      expect(button.width, 600);
-      expect(button.center.dx, 700);
+      expect(find.text('루트 저장'), findsOneWidget);
       expect(tester.getRect(find.text('다시 그리기')).left, greaterThan(400));
       expect(tester.takeException(), isNull);
     },

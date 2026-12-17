@@ -150,7 +150,7 @@ void main() {
     await tester.tap(find.descendant(of: segments, matching: find.text('월')));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
-      find.text('자유 러닝'),
+      find.text('목표 러닝 · 미달성'),
       200,
       scrollable: find
           .descendant(
@@ -160,9 +160,9 @@ void main() {
           .first,
     );
     // scrollUntilVisible은 항목이 빌드될 때까지만 스크롤하므로 탭바 뒤에 가려질 수 있다.
-    await tester.ensureVisible(find.text('자유 러닝'));
+    await tester.ensureVisible(find.text('목표 러닝 · 미달성'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('자유 러닝'));
+    await tester.tap(find.text('목표 러닝 · 미달성'));
     await tester.pumpAndSettle();
     expect(find.text('러닝 기록 상세'), findsOneWidget);
   });
@@ -256,9 +256,7 @@ void main() {
     expect(again.mirrored, a.mirrored);
 
     // 다른 기록은 도로·공원·강 배치가 다르다.
-    final others = [
-      for (var i = 0; i < 8; i++) MapBackdrop.forId('record-$i'),
-    ];
+    final others = [for (var i = 0; i < 8; i++) MapBackdrop.forId('record-$i')];
     expect(others.map((b) => b.seed).toSet(), hasLength(others.length));
     for (final other in others) {
       expect(other.roads, isNot(a.roads));

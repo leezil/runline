@@ -7,7 +7,6 @@ import 'running_goal.dart';
 import 'running_location.dart';
 import 'running_measurement.dart';
 import 'running_timer.dart';
-import 'history/running_record.dart';
 
 import 'package:kakao_map_sdk/kakao_map_sdk.dart' show LatLng;
 
@@ -51,36 +50,6 @@ class RunningController extends ChangeNotifier {
   Completer<GpsStatus?>? _pendingPreparation;
 
   String get pace => measurement.pace(timer.elapsed);
-
-  void restore(RunningRecord record) {
-    if (timer.status != RunningStatus.ready || preparing || record.isFinished) {
-      throw StateError('Only unfinished idle sessions can be recovered');
-    }
-    measurement.restore(
-      meters: record.distanceMeters,
-      points: record.points,
-      segmentStarts: record.segmentStarts,
-    );
-    goal = record.goal;
-    hasStarted = true;
-    startedAt = record.startedAt;
-    if (record.route?.canRun == true) {
-      final passage = record.passage;
-      navigation = RouteNavigation(
-        record.route!.coordinates,
-        settings: RouteNavigationSettings(cellMeters: passage?.cellMeters ?? 5),
-        restored: passage,
-      );
-    } else {
-      navigation = null;
-    }
-    trackSegments = gpsSegments(measurement.points, measurement.segmentStarts);
-    // Historical coordinates are never presented as a live GPS fix.
-    currentPosition = null;
-    timer.restorePaused(record.activeTime);
-    gpsStatus = GpsStatus.paused;
-    _changed();
-  }
 
   double get goalProgress => (switch (goal) {
     DistanceGoal(:final distanceKm) when distanceKm > 0 =>
