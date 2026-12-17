@@ -44,6 +44,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await tester.tap(find.text('지도'));
+      await tester.pumpAndSettle();
       RunlineMapView map() =>
           tester.widget<RunlineMapView>(find.byType(RunlineMapView));
       map().onBoundsChanged!(const FacilityBounds(127, 37.25, 127.02, 37.27));

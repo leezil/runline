@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../../app/app_colors.dart';
 import '../../app/app_spacing.dart';
 import '../../shared/widgets/test_map_placeholder.dart';
 import 'feed_profile_screen.dart';
+import '../../app/app_strings.dart';
+import '../../app/runline_tokens.dart';
 export 'feed_profile_screen.dart';
 
 class FeedPostDetailScreen extends StatefulWidget {
@@ -82,25 +83,25 @@ class _FeedPostDetailScreenState extends State<FeedPostDetailScreen> {
           Row(children: [const Icon(Icons.favorite_border, size: 26), const SizedBox(width: AppSpacing.xs), Text('${widget.likes}'), const SizedBox(width: AppSpacing.lg), const Icon(Icons.chat_bubble_outline, size: 24), const SizedBox(width: AppSpacing.xs), Text('${widget.comments + _newComments.length}'), const Spacer(), const Icon(Icons.bookmark_border, size: 26)]),
           const Divider(height: AppSpacing.xl),
           _CommentRow(
-            name: '민수',
-            initial: '민',
-            text: '굿ㅈㄷ',
+            name: context.tr('민수'),
+            initial: context.tr('민'),
+            text: context.tr('굿ㅈㄷ'),
             likes: 8,
             onProfileTap: null,
           ),
           const SizedBox(height: AppSpacing.md),
           _CommentRow(
-            name: '서연',
-            initial: '서',
-            text: '카페 정보좀ㅎ',
+            name: context.tr('서연'),
+            initial: context.tr('서'),
+            text: context.tr('카페 정보좀ㅎ'),
             likes: 23,
             onProfileTap: null,
           ),
           ..._newComments.map((comment) => Padding(
             padding: const EdgeInsets.only(top: AppSpacing.md),
             child: _CommentRow(
-              name: '민지 러너',
-              initial: '민',
+              name: context.tr('민지 러너'),
+              initial: context.tr('민'),
               text: comment,
               likes: 0,
               onProfileTap: null,
@@ -119,7 +120,7 @@ class _FeedPostDetailScreenState extends State<FeedPostDetailScreen> {
 class _BackHeader extends StatelessWidget {
   const _BackHeader();
   @override
-  Widget build(BuildContext context) => Align(alignment: Alignment.centerLeft, child: IconButton(onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.chevron_left), iconSize: 32, tooltip: '뒤로'));
+  Widget build(BuildContext context) => Align(alignment: Alignment.centerLeft, child: IconButton(onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.chevron_left), iconSize: 32, tooltip: context.tr('뒤로')));
 }
 class _CommentInput extends StatelessWidget {
   const _CommentInput({required this.controller, required this.onSubmit});
@@ -137,12 +138,12 @@ class _CommentInput extends StatelessWidget {
               controller: controller,
               onSubmitted: (_) => onSubmit(),
               decoration: InputDecoration(
-                hintText: '댓글을 입력하세요',
+                hintText: context.tr('댓글을 입력하세요'),
                 contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(24),
-                  borderSide: const BorderSide(color: AppColors.border),
+                  borderSide: BorderSide(color: context.tokens.separator),
                 ),
               ),
             ),
@@ -150,8 +151,8 @@ class _CommentInput extends StatelessWidget {
           IconButton(
             onPressed: onSubmit,
             icon: const Icon(Icons.send_outlined),
-            color: AppColors.primary,
-            tooltip: '댓글 등록',
+            color: context.tokens.tint,
+            tooltip: context.tr('댓글 등록'),
           ),
         ],
       ),
@@ -179,7 +180,7 @@ class _FeedPhotoDetailPainter extends CustomPainter {
   }
   @override bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
-class _FeedAvatar extends StatelessWidget { const _FeedAvatar({required this.initial, this.radius = 24}); final String initial; final double radius; @override Widget build(BuildContext context) => CircleAvatar(radius: radius, backgroundColor: const Color(0xFFE6E9FF), child: Text(initial, style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w800, fontSize: radius * .75))); }
+class _FeedAvatar extends StatelessWidget { const _FeedAvatar({required this.initial, this.radius = 24}); final String initial; final double radius; @override Widget build(BuildContext context) => CircleAvatar(radius: radius, backgroundColor: context.tokens.avatarSoft, child: Text(initial, style: TextStyle(color: context.tokens.tint, fontWeight: FontWeight.w800, fontSize: radius * .75))); }
 class _CommentRow extends StatelessWidget {
   const _CommentRow({required this.name, required this.initial, required this.text, required this.likes, required this.onProfileTap});
   final String name, initial, text;

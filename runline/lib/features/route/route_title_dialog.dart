@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../app/app_strings.dart';
+
 Future<String?> showRouteTitleDialog(
   BuildContext context, {
   required String initialTitle,
@@ -14,7 +16,7 @@ Future<String?> showRouteTitleDialog(
     }
 
     return AlertDialog(
-      title: Text(editing ? '루트 제목 수정' : '루트 저장'),
+      title: Text(context.tr(editing ? '루트 제목 수정' : '루트 저장')),
       content: Form(
         key: form,
         child: TextFormField(
@@ -22,19 +24,20 @@ Future<String?> showRouteTitleDialog(
           autofocus: true,
           maxLength: 40,
           textInputAction: TextInputAction.done,
-          decoration: const InputDecoration(labelText: '루트 제목'),
+          decoration: InputDecoration(labelText: context.tr('루트 제목')),
           onChanged: (value) => title = value,
           onFieldSubmitted: (_) => submit(),
-          validator: (value) =>
-              value == null || value.trim().isEmpty ? '제목을 입력해 주세요.' : null,
+          validator: (value) => value == null || value.trim().isEmpty
+              ? context.tr('제목을 입력해 주세요.')
+              : null,
         ),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('취소'),
+          child: Text(context.tr('취소')),
         ),
-        FilledButton(onPressed: submit, child: const Text('저장')),
+        FilledButton(onPressed: submit, child: Text(context.tr('저장'))),
       ],
     );
   },

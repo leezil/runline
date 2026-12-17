@@ -48,6 +48,13 @@ dependencies:
   flutter_secure_storage: ^11.2.0
   web_socket_channel: ^3.0.3
   file_picker: ^13.4.1
+  shared_preferences: ^2.5.6
+  flutter_local_notifications: ^23.0.4
+  timezone: ^0.11.2
+  flutter_timezone: ^5.1.1
+  share_plus: ^13.3.1
+  flutter_localizations:
+    sdk: flutter
 
 dev_dependencies:
   flutter_test:
@@ -71,6 +78,14 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  # START 같은 큰 영문·숫자 전용 굵은 글꼴 (Pretendard Black 영문 서브셋, SIL OFL 1.1).
+  # 라이선스: assets/fonts/RunlineDisplay-OFL.txt
+  fonts:
+    - family: RunlineDisplay
+      fonts:
+        - asset: assets/fonts/RunlineDisplay-Black.ttf
+          weight: 900
 
   # To add assets to your application, add an assets section, like this:
   # assets:

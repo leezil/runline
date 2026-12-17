@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/app_spacing.dart';
 import 'app_card.dart';
+import '../../app/app_strings.dart';
 
 class ScreenPlaceholder extends StatelessWidget {
   const ScreenPlaceholder({
@@ -32,9 +33,9 @@ class ScreenPlaceholder extends StatelessWidget {
             children: [
               Icon(icon, size: 32, color: Theme.of(context).colorScheme.primary),
               const SizedBox(height: AppSpacing.sm),
-              Text('화면 콘텐츠 영역', style: textTheme.titleMedium),
+              Text(context.tr('화면 콘텐츠 영역'), style: textTheme.titleMedium),
               const SizedBox(height: AppSpacing.xxs),
-              Text('이 카드에 실제 데이터와 UI를 추가하세요.', style: textTheme.bodySmall),
+              Text(context.tr('이 카드에 실제 데이터와 UI를 추가하세요.'), style: textTheme.bodySmall),
             ],
           ),
         ),

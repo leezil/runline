@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../app/app_colors.dart';
 import '../../app/app_spacing.dart';
 import '../../shared/widgets/test_map_placeholder.dart';
+import '../../app/app_strings.dart';
 
 class RunningProgressScreen extends StatefulWidget {
   const RunningProgressScreen({super.key, this.goalDistance, this.goalTime});
@@ -62,16 +63,16 @@ class _RunningProgressScreenState extends State<RunningProgressScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    _Metric(label: '페이스', icon: Icons.show_chart, value: "5'43\""),
-                    _Metric(label: '심박수', icon: Icons.favorite, value: '145'),
-                    _Metric(label: '시간', icon: Icons.timer_outlined, value: _elapsed),
+                    _Metric(label: context.tr('페이스'), icon: Icons.show_chart, value: "5'43\""),
+                    _Metric(label: context.tr('심박수'), icon: Icons.favorite, value: '145'),
+                    _Metric(label: context.tr('시간'), icon: Icons.timer_outlined, value: _elapsed),
                   ],
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
               const Icon(Icons.flag, size: 18, color: AppColors.primary),
               const SizedBox(height: AppSpacing.xxs),
-              const Text('러닝거리', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600)),
+              Text(context.tr('러닝거리'), style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600)),
               const SizedBox(height: AppSpacing.xxs),
               const Text(
                 '5.78Km',
@@ -79,7 +80,7 @@ class _RunningProgressScreenState extends State<RunningProgressScreen> {
               ),
               if (widget.goalDistance != null || widget.goalTime != null)
                 Text(
-                  '목표 ${widget.goalDistance ?? '-'} km · ${widget.goalTime ?? '-'}분',
+                  context.tr('목표 {0} km · {1}분', {'0': widget.goalDistance ?? '-', '1': widget.goalTime ?? '-'}),
                   style: const TextStyle(color: AppColors.subText),
                 ),
             ],
@@ -90,7 +91,7 @@ class _RunningProgressScreenState extends State<RunningProgressScreen> {
             bottom: AppSpacing.xxl,
             child: Center(
               child: _RunningControlButton(
-                label: _isPaused ? '러닝 재개' : '러닝 일시정지',
+                label: _isPaused ? context.tr('러닝 재개') : context.tr('러닝 일시정지'),
                 color: AppColors.primary,
                 icon: _isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
                 onTap: () => setState(() => _isPaused = !_isPaused),
@@ -108,7 +109,7 @@ class _RunningProgressScreenState extends State<RunningProgressScreen> {
               icon: const Icon(Icons.stop_rounded),
               iconSize: 38,
               color: const Color(0xFFD92D20),
-              tooltip: '러닝 중지',
+              tooltip: context.tr('러닝 중지'),
             ),
           ),
         ],

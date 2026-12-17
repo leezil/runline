@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'runline_auth.dart';
 import 'web_test_login.dart';
+import '../../app/app_strings.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({
@@ -43,7 +44,10 @@ class _LoginScreenState extends State<LoginScreen> {
       if (mounted) Navigator.of(context).pop(true);
     } catch (_) {
       if (mounted) {
-        setState(() => _error = '로그인에 실패했습니다. 서버 설정과 네트워크를 확인하고 다시 시도해주세요.');
+        setState(
+          () =>
+              _error = context.tr('로그인에 실패했습니다. 서버 설정과 네트워크를 확인하고 다시 시도해주세요.'),
+        );
       }
     } finally {
       if (mounted) {
@@ -59,7 +63,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) => PopScope(
     canPop: !_loading,
     child: Scaffold(
-      appBar: AppBar(title: const Text('로그인')),
+      appBar: AppBar(title: Text(context.tr('로그인'))),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 400),
@@ -73,10 +77,10 @@ class _LoginScreenState extends State<LoginScreen> {
                   style: Theme.of(context).textTheme.headlineLarge,
                 ),
                 const SizedBox(height: 16),
-                const Text('로그인하고 러너들의 소식을 만나보세요.'),
+                Text(context.tr('로그인하고 러너들의 소식을 만나보세요.')),
                 const SizedBox(height: 24),
                 if (kIsWeb && !webTestLoginEnabled)
-                  const Text('웹 로그인은 테스트 빌드에서만 사용할 수 있습니다.'),
+                  Text(context.tr('웹 로그인은 테스트 빌드에서만 사용할 수 있습니다.')),
                 if (_error != null)
                   Text(
                     _error!,
@@ -89,7 +93,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   onPressed: _loading || (kIsWeb && !webTestLoginEnabled)
                       ? null
                       : _login,
-                  child: const Text('카카오로 계속하기'),
+                  child: Text(context.tr('카카오로 계속하기')),
                 ),
               ],
             ),

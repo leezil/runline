@@ -249,7 +249,7 @@ class _RunlineMapViewState extends State<RunlineMapView> {
             _marker = await controller.shapeLayer.addPolygonShape(
               CirclePoint(5, position),
               PolygonStyle(
-                Colors.cyan,
+                const Color(0xFFB0139A), // 현재 위치: 진한 핑크 점 + 흰 테두리
                 strokeColor: Colors.white,
                 strokeWidth: 3,
               ),

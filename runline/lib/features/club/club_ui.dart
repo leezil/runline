@@ -1,25 +1,29 @@
 import 'package:flutter/material.dart';
 
+import '../../app/app_spacing.dart';
+import '../../app/runline_tokens.dart';
 import '../../shared/media/runline_api.dart';
+import '../../shared/widgets/runline_icon.dart';
+import '../../app/app_strings.dart';
 
 typedef ClubMap = Map<String, dynamic>;
 
 String clubError(Object error) {
-  if (error is! RunlineApiException) return '요청을 처리하지 못했어요. 다시 시도해주세요.';
-  return const {
-        'ALREADY_IN_CLUB': '이미 가입한 클럽이 있어요. 클럽 홈을 새로고침해주세요.',
-        'CLUB_MEMBERSHIP_REQUIRED': '현재 클럽원만 이용할 수 있어요.',
-        'OWNER_REQUIRED': '클럽장만 이용할 수 있어요.',
-        'OWNER_MUST_TRANSFER_OR_CLOSE': '클럽장을 위임한 뒤 탈퇴해주세요.',
-        'ALREADY_PARTICIPATING': '이미 참가 중인 러닝이에요.',
-        'RUN_NOT_RECRUITING': '모집이 마감됐거나 정원이 찬 러닝이에요.',
-        'RUN_NOT_EDITABLE': '러닝이 시작되었거나 취소되어 변경할 수 없어요.',
-        'RUN_NOT_CANCELLABLE': '러닝이 시작되어 취소할 수 없어요.',
-        'CAPACITY_BELOW_ATTENDANCE': '정원은 현재 참가 인원보다 적게 설정할 수 없어요.',
-        'CREATOR_MUST_CANCEL_RUN': '생성자는 참가 취소 대신 러닝을 취소해주세요.',
-        'ATTACHMENT_LIMIT': '사진과 문서는 공지당 최대 5개까지 첨부할 수 있어요.',
+  if (error is! RunlineApiException) return tr('요청을 처리하지 못했어요. 다시 시도해주세요.');
+  return {
+        'ALREADY_IN_CLUB': tr('이미 가입한 클럽이 있어요. 클럽 홈을 새로고침해주세요.'),
+        'CLUB_MEMBERSHIP_REQUIRED': tr('현재 클럽원만 이용할 수 있어요.'),
+        'OWNER_REQUIRED': tr('클럽장만 이용할 수 있어요.'),
+        'OWNER_MUST_TRANSFER_OR_CLOSE': tr('클럽장을 위임한 뒤 탈퇴해주세요.'),
+        'ALREADY_PARTICIPATING': tr('이미 참가 중인 러닝이에요.'),
+        'RUN_NOT_RECRUITING': tr('모집이 마감됐거나 정원이 찬 러닝이에요.'),
+        'RUN_NOT_EDITABLE': tr('러닝이 시작되었거나 취소되어 변경할 수 없어요.'),
+        'RUN_NOT_CANCELLABLE': tr('러닝이 시작되어 취소할 수 없어요.'),
+        'CAPACITY_BELOW_ATTENDANCE': tr('정원은 현재 참가 인원보다 적게 설정할 수 없어요.'),
+        'CREATOR_MUST_CANCEL_RUN': tr('생성자는 참가 취소 대신 러닝을 취소해주세요.'),
+        'ATTACHMENT_LIMIT': tr('사진과 문서는 공지당 최대 5개까지 첨부할 수 있어요.'),
       }[error.code] ??
-      error.message;
+      tr(error.message);
 }
 
 String clubDate(dynamic value) {
@@ -30,12 +34,12 @@ String clubDate(dynamic value) {
 }
 
 String runStateLabel(dynamic state) =>
-    const {
-      'recruiting': '모집 중',
-      'closed': '모집 마감',
-      'in_progress': '진행 중',
-      'ended': '종료',
-      'cancelled': '취소',
+    {
+      'recruiting': tr('모집 중'),
+      'closed': tr('모집 마감'),
+      'in_progress': tr('진행 중'),
+      'ended': tr('종료'),
+      'cancelled': tr('취소'),
     }[state] ??
     '';
 
@@ -54,11 +58,11 @@ Future<bool> confirmClubAction(
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('취소'),
+                child: Text(context.tr('취소')),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('확인'),
+                child: Text(context.tr('확인')),
               ),
             ],
           );
@@ -72,7 +76,7 @@ Future<bool> confirmClubAction(
 
 void clubMessage(BuildContext context, Object message) =>
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message.toString())));
+        .showSnackBar(SnackBar(content: Text(tr(message.toString()))));
 
 Future<T?> openClubPage<T>(
   BuildContext context,
@@ -122,12 +126,60 @@ class _ClubSessionGateState extends State<ClubSessionGate> {
       final changed =
           !widget.allowAccountSwitch && _account != widget.api.session.userId;
       if (!signedIn || changed) {
-        return Scaffold(
-          appBar: AppBar(title: const Text('클럽')),
-          body: Center(
+        final message = Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Text(
-              signedIn ? '계정이 변경되었어요. 클럽 홈으로 돌아가주세요.' : '로그인 후 클럽을 이용해주세요.',
+              signedIn
+                  ? context.tr('계정이 변경되었어요. 클럽 홈으로 돌아가주세요.')
+                  : context.tr('로그인 후 클럽을 이용해주세요.'),
+              textAlign: TextAlign.center,
             ),
+          ),
+        );
+        // 클럽 안쪽 화면(뒤로 갈 곳이 있음)은 뒤로 버튼이 있는 앱바를 그대로 쓴다.
+        if (Navigator.of(context).canPop()) {
+          return Scaffold(
+            appBar: AppBar(title: Text(context.tr('클럽'))),
+            body: message,
+          );
+        }
+        // 클럽 탭: 피드·내 루트·활동처럼 큰 제목을 본문 최대 폭 안 왼쪽에 둔다.
+        final t = context.tokens;
+        return Material(
+          key: const Key('club-signed-out'),
+          color: t.bg,
+          child: Column(
+            children: [
+              Center(
+                heightFactor: 1,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: AppLayout.maxContentWidth,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 8, 0),
+                    child: SizedBox(
+                      height: 52,
+                      child: Align(
+                        alignment: Alignment.bottomLeft,
+                        child: Text(
+                          context.tr('클럽'),
+                          style: TextStyle(
+                            color: t.label,
+                            fontSize: 34,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -.4,
+                            height: 41 / 34,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(child: message),
+            ],
           ),
         );
       }
@@ -231,7 +283,7 @@ class ClubPagedList extends StatelessWidget {
               onPressed: controller.loading
                   ? null
                   : () => controller.load(more: controller.failedMore),
-              child: Text('${controller.error} 다시 시도'),
+              child: Text(context.tr('{0} 다시 시도', {'0': controller.error})),
             ),
           if (controller.loading)
             const Center(child: CircularProgressIndicator()),
@@ -240,7 +292,7 @@ class ClubPagedList extends StatelessWidget {
               controller.cursor != null)
             TextButton(
               onPressed: () => controller.load(more: true),
-              child: const Text('더 보기'),
+              child: Text(context.tr('더 보기')),
             ),
         ],
       ),
@@ -258,8 +310,130 @@ class ClubLoadError extends StatelessWidget {
       padding: const EdgeInsets.all(24),
       child: TextButton(
         onPressed: retry,
-        child: Text('${clubError(error)} 다시 시도'),
+        child: Text(context.tr('{0} 다시 시도', {'0': clubError(error)})),
       ),
     ),
   );
+}
+
+/// 클럽 하위 화면 공통 상단 바 (시안 17~20 SubHeader).
+/// 둥근 회색 뒤로 버튼, 가운데 굵은 제목, 오른쪽 동작, 아래 얇은 구분선.
+PreferredSizeWidget clubAppBar(
+  BuildContext context,
+  String title, {
+  List<Widget> actions = const [],
+}) {
+  final t = context.tokens;
+  return AppBar(
+    backgroundColor: t.bg,
+    surfaceTintColor: Colors.transparent,
+    scrolledUnderElevation: 0,
+    elevation: 0,
+    centerTitle: true,
+    leadingWidth: 60,
+    leading: Navigator.of(context).canPop()
+        ? Padding(
+            padding: const EdgeInsets.only(left: 8),
+            child: Center(
+              child: IconButton(
+                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                onPressed: () => Navigator.of(context).maybePop(),
+                style: IconButton.styleFrom(
+                  backgroundColor: t.fill,
+                  fixedSize: const Size(44, 44),
+                ),
+                icon: RunlineIcon(
+                  RunlineIcons.chevronLeft,
+                  size: 22,
+                  strokeWidth: 2.4,
+                  color: t.label,
+                ),
+              ),
+            ),
+          )
+        : null,
+    title: Text(
+      title,
+      style: TextStyle(
+        color: t.label,
+        fontSize: 17,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+    actionsIconTheme: IconThemeData(color: t.tint),
+    actions: [...actions, const SizedBox(width: 4)],
+    bottom: PreferredSize(
+      preferredSize: const Size.fromHeight(.5),
+      child: ColoredBox(
+        color: t.separator,
+        child: const SizedBox(height: .5, width: double.infinity),
+      ),
+    ),
+  );
+}
+
+/// 핑크 알약 표시 (시안의 모집중·운영진·고정).
+class ClubPill extends StatelessWidget {
+  const ClubPill(this.label, {super.key, this.icon, this.muted = false});
+  final String label;
+  final Widget? icon;
+
+  /// true면 회색 바탕 (마감·취소처럼 강조하지 않을 상태).
+  final bool muted;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Container(
+      height: 24,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(
+        color: muted ? t.fill : t.accent,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[icon!, const SizedBox(width: 4)],
+          Text(
+            label,
+            style: TextStyle(
+              color: muted ? t.secondary : t.ink,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 둥근 회색 묶음 카드 (시안 grouped 20px).
+class ClubGroup extends StatelessWidget {
+  const ClubGroup({
+    super.key,
+    required this.child,
+    this.onTap,
+    this.padding = EdgeInsets.zero,
+    this.color,
+  });
+  final Widget child;
+  final VoidCallback? onTap;
+  final EdgeInsetsGeometry padding;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Material(
+      color: color ?? t.grouped,
+      borderRadius: BorderRadius.circular(20),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(padding: padding, child: child),
+      ),
+    );
+  }
 }

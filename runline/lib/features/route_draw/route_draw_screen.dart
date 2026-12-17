@@ -6,6 +6,7 @@ import '../../app/app_colors.dart';
 import '../../app/app_spacing.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/app_card.dart';
+import '../../app/app_strings.dart';
 
 class RouteDrawScreen extends StatefulWidget {
   const RouteDrawScreen({super.key});
@@ -43,11 +44,11 @@ class _RouteDrawScreenState extends State<RouteDrawScreen> {
               child: IconButton(
                 onPressed: () => Navigator.of(context).pop(),
                 icon: const Icon(Icons.close),
-                tooltip: '닫기',
+                tooltip: context.tr('닫기'),
               ),
             ),
             const SizedBox(height: AppSpacing.xs),
-            Text('달리고 싶은 그림을 그려보세요!', style: textTheme.headlineMedium),
+            Text(context.tr('달리고 싶은 그림을 그려보세요!'), style: textTheme.headlineMedium),
             const SizedBox(height: AppSpacing.md),
             Center(
               child: SizedBox(
@@ -77,9 +78,9 @@ class _RouteDrawScreenState extends State<RouteDrawScreen> {
             const SizedBox(height: AppSpacing.md),
             Row(
               children: [
-                Text('추천 모양', style: textTheme.titleMedium),
+                Text(context.tr('추천 모양'), style: textTheme.titleMedium),
                 const Spacer(),
-                Text('옆으로 드래그', style: textTheme.bodySmall),
+                Text(context.tr('옆으로 드래그'), style: textTheme.bodySmall),
               ],
             ),
             const SizedBox(height: AppSpacing.sm),
@@ -106,7 +107,7 @@ class _RouteDrawScreenState extends State<RouteDrawScreen> {
                 children: [
                   Row(
                     children: [
-                      Text('거리 범위', style: textTheme.titleMedium),
+                      Text(context.tr('거리 범위'), style: textTheme.titleMedium),
                       const Spacer(),
                       Text('${_distanceRange.start.round()}-${_distanceRange.end.round()} km', style: textTheme.titleMedium),
                     ],
@@ -124,7 +125,7 @@ class _RouteDrawScreenState extends State<RouteDrawScreen> {
             ),
             const SizedBox(height: AppSpacing.lg),
             AppButton(
-              label: '그림 찾기',
+              label: context.tr('그림 찾기'),
               icon: Icons.search,
               size: AppButtonSize.large,
               onPressed: () => Navigator.of(context).push(
@@ -162,10 +163,10 @@ class RouteRecommendationsScreen extends StatelessWidget {
               child: IconButton(
                 onPressed: () => Navigator.of(context).pop(),
                 icon: const Icon(Icons.close),
-                tooltip: '닫기',
+                tooltip: context.tr('닫기'),
               ),
             ),
-            Text('달리고 싶은 그림을 선택하세요!', style: textTheme.headlineMedium),
+            Text(context.tr('달리고 싶은 그림을 선택하세요!'), style: textTheme.headlineMedium),
             const SizedBox(height: AppSpacing.md),
             Container(
               height: 276,
@@ -176,13 +177,13 @@ class RouteRecommendationsScreen extends StatelessWidget {
               child: const Center(child: Icon(Icons.map_outlined, size: 64, color: AppColors.subText)),
             ),
             const SizedBox(height: AppSpacing.md),
-            _RecommendationCard(title: '추천 1', detail: '$shapeName · ${distanceRange.start.round()}-${distanceRange.end.round()} km'),
+            _RecommendationCard(title: context.tr('추천 1'), detail: '$shapeName · ${distanceRange.start.round()}-${distanceRange.end.round()} km'),
             const SizedBox(height: AppSpacing.sm),
-            _RecommendationCard(title: '추천 2', detail: '주변 인기 루트 · 약 ${distanceRange.end.round()} km'),
+            _RecommendationCard(title: context.tr('추천 2'), detail: context.tr('주변 인기 루트 · 약 {0} km', {'0': distanceRange.end.round()})),
             const SizedBox(height: AppSpacing.sm),
-            _RecommendationCard(title: '추천 3', detail: '평지 위주 · 약 ${distanceRange.start.round()} km'),
+            _RecommendationCard(title: context.tr('추천 3'), detail: context.tr('평지 위주 · 약 {0} km', {'0': distanceRange.start.round()})),
             const SizedBox(height: AppSpacing.lg),
-            AppButton(label: '러닝 시작', icon: Icons.play_arrow_rounded, size: AppButtonSize.large, onPressed: () {}),
+            AppButton(label: context.tr('러닝 시작'), icon: Icons.play_arrow_rounded, size: AppButtonSize.large, onPressed: () {}),
           ],
         ),
       ),
@@ -230,7 +231,7 @@ class _ShapeOption extends StatelessWidget {
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) => Semantics(
-    label: '${option.name} 추천 모양',
+    label: context.tr('{0} 추천 모양', {'0': context.tr(option.name)}),
     child: InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(99),
@@ -244,7 +245,7 @@ class _ShapeOption extends StatelessWidget {
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
           Icon(option.icon, color: selected ? Colors.white : AppColors.primary, size: 34),
           const SizedBox(height: AppSpacing.xxs),
-          Text(option.name, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: selected ? Colors.white : AppColors.text)),
+          Text(context.tr(option.name), style: Theme.of(context).textTheme.bodySmall?.copyWith(color: selected ? Colors.white : AppColors.text)),
         ]),
       ),
     ),

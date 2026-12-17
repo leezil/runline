@@ -7,7 +7,13 @@ import 'package:flutter/painting.dart';
 enum DrawingPreset {
   star('별'),
   heart('하트'),
-  crescent('초승달');
+  crescent('초승달'),
+  circle('원'),
+  hexagon('육각형'),
+  diamond('다이아몬드'),
+  lightning('번개'),
+  fish('물고기'),
+  house('집');
 
   const DrawingPreset(this.label);
   final String label;
@@ -27,6 +33,45 @@ enum DrawingPreset {
       ],
       heart => [for (var i = 0; i < 96; i++) _heartPoint(i * 2 * math.pi / 96)],
       crescent => _crescentPoints(),
+      circle => [
+        for (var i = 0; i < 72; i++)
+          Offset(
+            .5 + .45 * math.cos(-math.pi / 2 + i * 2 * math.pi / 72),
+            .5 + .45 * math.sin(-math.pi / 2 + i * 2 * math.pi / 72),
+          ),
+      ],
+      hexagon => [
+        for (var i = 0; i < 6; i++)
+          Offset(
+            .5 + .46 * math.cos(-math.pi / 2 + i * math.pi / 3),
+            .5 + .46 * math.sin(-math.pi / 2 + i * math.pi / 3),
+          ),
+      ],
+      diamond => const [
+        Offset(.5, .04),
+        Offset(.84, .5),
+        Offset(.5, .96),
+        Offset(.16, .5),
+      ],
+      lightning => const [
+        Offset(.52, .04),
+        Offset(.80, .04),
+        Offset(.62, .38),
+        Offset(.84, .38),
+        Offset(.34, .96),
+        Offset(.48, .54),
+        Offset(.20, .54),
+      ],
+      fish => _fishPoints(),
+      house => const [
+        Offset(.5, .06),
+        Offset(.92, .44),
+        Offset(.80, .44),
+        Offset(.80, .94),
+        Offset(.20, .94),
+        Offset(.20, .44),
+        Offset(.08, .44),
+      ],
     };
     final distinct = <Offset>[];
     for (final point in points) {
@@ -98,6 +143,25 @@ List<Offset> _crescentPoints() {
                 math.cos(innerAngle + (2 * math.pi - 2 * innerAngle) * i / 48),
         innerRadius *
             math.sin(innerAngle + (2 * math.pi - 2 * innerAngle) * i / 48),
+      ),
+  ];
+}
+
+List<Offset> _fishPoints() {
+  // Oval body opening toward a forked tail; one continuous outline.
+  const cx = .40, cy = .5, rx = .34, ry = .28, joint = .35;
+  return [
+    for (var i = 0; i <= 32; i++)
+      Offset(
+        cx + rx * math.cos(math.pi - (math.pi - joint) * i / 32),
+        cy - ry * math.sin(math.pi - (math.pi - joint) * i / 32),
+      ),
+    const Offset(.95, .20),
+    const Offset(.95, .80),
+    for (var i = 0; i < 32; i++)
+      Offset(
+        cx + rx * math.cos(joint + (math.pi - joint) * i / 32),
+        cy + ry * math.sin(joint + (math.pi - joint) * i / 32),
       ),
   ];
 }

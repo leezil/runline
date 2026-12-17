@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'club_image_compose_screen.dart';
 import 'runline_api.dart';
 import 'runline_image.dart';
+import '../../app/app_strings.dart';
 
 class ProfileAvatarButton extends StatefulWidget {
   const ProfileAvatarButton({super.key});
@@ -37,7 +38,7 @@ class _ProfileAvatarButtonState extends State<ProfileAvatarButton> {
 
   @override
   Widget build(BuildContext context) => IconButton(
-    tooltip: '프로필 사진 변경',
+    tooltip: context.tr('프로필 사진 변경'),
     onPressed: () async {
       final result = await Navigator.of(context).push<bool>(
         MaterialPageRoute(

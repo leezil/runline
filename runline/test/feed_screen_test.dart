@@ -143,7 +143,8 @@ void main() {
       ),
     ]);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('저장'));
+    // 새 글은 시안 22대로 '올리기' 버튼
+    await tester.tap(find.text('올리기'));
     await tester.pumpAndSettle();
     expect(created, isTrue);
     expect(find.text('새 소식'), findsOneWidget);

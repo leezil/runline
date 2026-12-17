@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../../app/app_colors.dart';
 import '../../../shared/media/runline_api.dart';
 import '../../../shared/media/runline_image.dart';
+import '../../../app/runline_tokens.dart';
 
 class FeedAvatar extends StatelessWidget {
   const FeedAvatar({
@@ -20,12 +20,12 @@ class FeedAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fallback = ColoredBox(
-      color: const Color(0xFFE6E9FF),
+      color: context.tokens.avatarSoft,
       child: Center(
         child: Text(
           name.trim().isEmpty ? '러' : name.trim().characters.first,
           style: TextStyle(
-            color: AppColors.primary,
+            color: context.tokens.tint,
             fontWeight: FontWeight.w800,
             fontSize: radius * .75,
           ),

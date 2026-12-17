@@ -79,9 +79,17 @@ void main() {
       );
       navigator.currentState!.pop();
       await tester.pumpAndSettle();
-      final cards = find.descendant(
-        of: find.byType(GridView),
-        matching: find.byType(Card),
+      // 내 루트 탭의 "저장됨" 칩을 누르면 저장한 루트가 보인다.
+      await tester.tap(find.byKey(const Key('route-filter-saved')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('격자로 보기'));
+      await tester.pumpAndSettle();
+      final cards = find.byWidgetPredicate(
+        (widget) =>
+            widget.key is ValueKey<String> &&
+            (widget.key! as ValueKey<String>).value.startsWith(
+              'saved-route-tile-',
+            ),
       );
       expect(cards, findsNWidgets(2));
       final left = cards.first;
@@ -158,51 +166,59 @@ void main() {
       await tester.ensureVisible(start);
       await tester.tap(start);
       await tester.pumpAndSettle();
+      // 시작 전 화면에서 코스를 보고 '시작'을 눌러야 러닝이 시작된다.
+      expect(find.byType(RunningScreen), findsNothing);
+      expect(find.text('코스 준비 완료'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('route-start-run')));
+      await tester.pumpAndSettle();
       final screen = tester.widget<RunningScreen>(find.byType(RunningScreen));
       expect(screen.selectedRoute, same(selected));
+      expect(find.text('${selected.name} · 6.2km'), findsOneWidget);
+      // 루트 러닝은 탭 없이 지도가 첫 화면이다.
+      expect(find.text('지도'), findsNothing);
       final map = tester.widget<RunlineMapView>(find.byType(RunlineMapView));
       expect(map.routeCoordinates, same(selected.coordinates));
       expect(map.routeCoordinates.first.latitude, 37.5);
       expect(map.routeCoordinates.first.longitude, 127.1);
-      expect(find.textContaining('추천 경로 러닝'), findsOneWidget);
-      expect(find.text('목표 6.20 km'), findsOneWidget);
-      await tester.pageBack();
+      expect(find.byKey(const Key('course-progress')), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('나가기'));
       await tester.pumpAndSettle();
       expect(find.byType(RouteRecommendationScreen), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
 
-  testWidgets(
-    'legacy unfinished records do not interrupt a fresh run',
-    (tester) async {
-      final history = FakeRunningHistory();
-      await history.save(historyFixture());
-      final source = FakeRunningLocation();
-      late RunningTimer timer;
-      await tester.pumpWidget(
-        MaterialApp(
-          home: RunningScreen(
-            history: history,
-            location: source,
-            createTimer: () => timer = RunningTimer(now: () => Duration.zero),
-          ),
+  testWidgets('legacy unfinished records do not interrupt a fresh run', (
+    tester,
+  ) async {
+    final history = FakeRunningHistory();
+    await history.save(historyFixture());
+    final source = FakeRunningLocation();
+    late RunningTimer timer;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RunningScreen(
+          history: history,
+          location: source,
+          createTimer: () => timer = RunningTimer(now: () => Duration.zero),
         ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('미완료 러닝'), findsNothing);
-      expect(timer.status, RunningStatus.running);
-      expect(timer.elapsed, Duration.zero);
-      expect(source.subscriptions, 1);
-      await tester.tap(find.text('종료'));
-      await tester.pumpAndSettle();
-      final saved = (await history.list(finished: true)).single;
-      expect(saved.id, isNot('test-session'));
-      expect(saved.distanceMeters, 0);
-      await tester.pumpWidget(const SizedBox.shrink());
-      await source.controller.close();
-    },
-  );
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('미완료 러닝'), findsNothing);
+    expect(timer.status, RunningStatus.running);
+    expect(timer.elapsed, Duration.zero);
+    expect(source.subscriptions, 1);
+    await tester.tap(find.byTooltip('종료'));
+    await tester.pumpAndSettle();
+    final saved = (await history.list(finished: true)).single;
+    expect(saved.id, isNot('test-session'));
+    expect(saved.distanceMeters, 0);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await source.controller.close();
+  });
 
   testWidgets('storage failure is visible and does not stop GPS timer', (
     tester,
@@ -221,7 +237,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(timer.status, RunningStatus.running);
-    await tester.tap(find.text('종료'));
+    await tester.tap(find.byTooltip('종료'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('running-storage-error')), findsOneWidget);
     history.failWrites = false;

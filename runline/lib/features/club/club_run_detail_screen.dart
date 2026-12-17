@@ -4,6 +4,7 @@ import '../../shared/media/runline_api.dart';
 import '../feed/widgets/feed_avatar.dart';
 import 'club_ui.dart';
 import 'club_run_editor_screen.dart';
+import '../../app/app_strings.dart';
 
 class ClubRunDetailScreen extends StatefulWidget {
   const ClubRunDetailScreen({
@@ -68,8 +69,10 @@ class _ClubRunDetailScreenState extends State<ClubRunDetailScreen> {
       final cancel = action == 'cancel';
       final confirmed = await confirmClubAction(
         context,
-        cancel ? '러닝 취소' : '참가 취소',
-        cancel ? '이 러닝을 취소할까요? 모든 참가가 취소됩니다.' : '이 러닝의 참가를 취소할까요?',
+        cancel ? context.tr('러닝 취소') : context.tr('참가 취소'),
+        cancel
+            ? context.tr('이 러닝을 취소할까요? 모든 참가가 취소됩니다.')
+            : context.tr('이 러닝의 참가를 취소할까요?'),
       );
       if (!mounted || !confirmed) return;
     }
@@ -110,11 +113,11 @@ class _ClubRunDetailScreenState extends State<ClubRunDetailScreen> {
         run != null && ['recruiting', 'closed'].contains(run['state']);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('클럽 러닝 상세'),
+        title: Text(context.tr('클럽 러닝 상세')),
         actions: [
           if (creator && editable)
             IconButton(
-              tooltip: '러닝 수정',
+              tooltip: context.tr('러닝 수정'),
               onPressed: _busy ? null : _edit,
               icon: const Icon(Icons.edit_outlined),
             ),
@@ -127,7 +130,7 @@ class _ClubRunDetailScreenState extends State<ClubRunDetailScreen> {
           : ClubPagedList(
               controller: _participants,
               onRefresh: _load,
-              emptyText: '참가자가 없어요.',
+              emptyText: context.tr('참가자가 없어요.'),
               header: [
                 Text(
                   runStateLabel(run['state']),
@@ -140,34 +143,41 @@ class _ClubRunDetailScreenState extends State<ClubRunDetailScreen> {
                   run['title'] as String,
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
-                Text('모임 장소: ${run['location']}'),
-                Text('시작: ${clubDate(run['starts_at'])}'),
-                Text('종료: ${clubDate(run['ends_at'])}'),
-                Text('모집 마감: ${clubDate(run['registration_closes_at'])}'),
-                Text('생성자: ${run['creator_nickname']}'),
+                Text(context.tr('모임 장소: {0}', {'0': run['location']})),
+                Text(context.tr('시작: {0}', {'0': clubDate(run['starts_at'])})),
+                Text(context.tr('종료: {0}', {'0': clubDate(run['ends_at'])})),
+                Text(
+                  context.tr('모집 마감: {0}', {
+                    '0': clubDate(run['registration_closes_at']),
+                  }),
+                ),
+                Text(context.tr('생성자: {0}', {'0': run['creator_nickname']})),
                 const SizedBox(height: 16),
                 Text(run['description'] as String),
                 const SizedBox(height: 16),
                 if (creator && editable)
                   OutlinedButton(
                     onPressed: _busy ? null : () => _action('cancel'),
-                    child: const Text('러닝 취소'),
+                    child: Text(context.tr('러닝 취소')),
                   ),
                 if (!creator && run['is_participating'] == true && editable)
                   OutlinedButton(
                     onPressed: _busy ? null : () => _action('leave'),
-                    child: const Text('참가 취소'),
+                    child: Text(context.tr('참가 취소')),
                   ),
                 if (run['is_participating'] != true &&
                     run['state'] == 'recruiting')
                   FilledButton(
                     onPressed: _busy ? null : () => _action('join'),
-                    child: const Text('참가하기'),
+                    child: Text(context.tr('참가하기')),
                   ),
                 if (_busy) const LinearProgressIndicator(),
                 const Divider(height: 32),
                 Text(
-                  '참가자 ${run['participant_count']} / ${run['capacity']}명',
+                  context.tr('참가자 {0} / {1}명', {
+                    '0': run['participant_count'],
+                    '1': run['capacity'],
+                  }),
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ],
@@ -179,7 +189,7 @@ class _ClubRunDetailScreenState extends State<ClubRunDetailScreen> {
                 ),
                 title: Text(person['nickname'] as String),
                 subtitle: person['id'] == run['creator_membership_id']
-                    ? const Text('생성자')
+                    ? Text(context.tr('생성자'))
                     : null,
               ),
             ),

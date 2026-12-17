@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../shared/media/runline_api.dart';
 import 'feed_profile_screen.dart';
 import 'widgets/feed_avatar.dart';
+import '../../app/app_strings.dart';
 
 class FeedFollowListScreen extends StatefulWidget {
   const FeedFollowListScreen({
@@ -124,8 +125,8 @@ class _FeedFollowListScreenState extends State<FeedFollowListScreen> {
   bool _current(int generation) => mounted && generation == _generation;
 
   String _message(Object error) => error is RunlineApiException
-      ? error.message
-      : '목록을 불러오지 못했어요. 다시 시도해주세요.';
+      ? tr(error.message)
+      : context.tr('목록을 불러오지 못했어요. 다시 시도해주세요.');
 
   Future<void> _load({bool reset = false}) async {
     if (!reset && (_loading || _cursor == null)) return;
@@ -194,8 +195,8 @@ class _FeedFollowListScreenState extends State<FeedFollowListScreen> {
       if (_current(generation)) {
         setState(
           () => _mutationErrors[userId] = error is RunlineApiException
-              ? error.message
-              : '팔로우를 취소하지 못했어요. 다시 시도해주세요.',
+              ? tr(error.message)
+              : context.tr('팔로우를 취소하지 못했어요. 다시 시도해주세요.'),
         );
       }
     } finally {
@@ -221,27 +222,30 @@ class _FeedFollowListScreenState extends State<FeedFollowListScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(widget.following ? '팔로잉' : '팔로워')),
+    appBar: AppBar(
+      title: Text(widget.following ? context.tr('팔로잉') : context.tr('팔로워')),
+    ),
     body: RefreshIndicator(
       onRefresh: () => _load(reset: true),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(16),
         children: [
-          if (!widget.api.session.isSignedIn) const Text('로그인 후 목록을 확인해주세요.'),
+          if (!widget.api.session.isSignedIn)
+            Text(context.tr('로그인 후 목록을 확인해주세요.')),
           for (final user in _users)
             ListTile(
               key: ValueKey('follow-user-${user['id']}'),
               contentPadding: EdgeInsets.zero,
               leading: FeedAvatar(
-                name: (user['nickname'] as String?) ?? '러너',
+                name: (user['nickname'] as String?) ?? context.tr('러너'),
                 avatarUrl: user['avatarUrl'] as String?,
                 api: widget.api,
               ),
               title: Text(
                 (user['nickname'] as String?)?.trim().isNotEmpty == true
                     ? user['nickname'] as String
-                    : '러너',
+                    : context.tr('러너'),
               ),
               subtitle: _mutationErrors[user['id']] == null
                   ? null
@@ -258,7 +262,9 @@ class _FeedFollowListScreenState extends State<FeedFollowListScreen> {
                           ? null
                           : () => _unfollow(user['id'] as String),
                       child: Text(
-                        _pending.containsKey(user['id']) ? '처리 중…' : '팔로우 취소',
+                        _pending.containsKey(user['id'])
+                            ? context.tr('처리 중…')
+                            : context.tr('팔로우 취소'),
                       ),
                     )
                   : null,
@@ -267,16 +273,20 @@ class _FeedFollowListScreenState extends State<FeedFollowListScreen> {
           if (_error != null)
             TextButton(
               onPressed: _loading ? null : () => _load(reset: _failedReset),
-              child: Text('$_error 다시 시도'),
+              child: Text(context.tr('{0} 다시 시도', {'0': _error})),
             ),
           if (!_loading &&
               _error == null &&
               _users.isEmpty &&
               _cursor == null &&
               widget.api.session.isSignedIn)
-            Text(widget.following ? '아직 팔로잉한 러너가 없어요.' : '아직 팔로워가 없어요.'),
+            Text(
+              widget.following
+                  ? context.tr('아직 팔로잉한 러너가 없어요.')
+                  : context.tr('아직 팔로워가 없어요.'),
+            ),
           if (!_loading && _error == null && _cursor != null)
-            TextButton(onPressed: _load, child: const Text('더 보기')),
+            TextButton(onPressed: _load, child: Text(context.tr('더 보기'))),
         ],
       ),
     ),

@@ -319,7 +319,7 @@ class _RunlineMapViewState extends State<RunlineMapView> {
         if (_marker == null) {
           final dot = web.HTMLDivElement()
             ..setAttribute('aria-label', '현재 GPS 위치');
-          dot.style.cssText = 'width:18px;height:18px;border:3px solid white;border-radius:50%;background:#00bcd4;box-shadow:0 1px 5px #555;';
+          dot.style.cssText = 'width:18px;height:18px;border:3px solid white;border-radius:50%;background:#b0139a;box-shadow:0 1px 5px #555;';
           _marker = _LocationMarker(
             _MarkerOptions(
               position: position,

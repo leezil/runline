@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../../app/app_spacing.dart';
+import '../../app/runline_tokens.dart';
 import '../../shared/media/runline_api.dart';
+import '../../shared/widgets/runline_icon.dart';
 import '../../shared/media/runline_image.dart';
 import 'club_ui.dart';
 import 'club_files.dart';
 import 'club_notice_editor_screen.dart';
+import '../../app/app_strings.dart';
 
 class ClubNoticesScreen extends StatefulWidget {
   const ClubNoticesScreen({
@@ -55,34 +59,92 @@ class _ClubNoticesScreenState extends State<ClubNoticesScreen> {
     await _detail(id);
   }
 
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('공지'),
-      actions: [
-        if (widget.owner)
-          IconButton(
-            tooltip: '공지 작성',
-            onPressed: _create,
-            icon: const Icon(Icons.edit_square),
-          ),
-      ],
-    ),
-    body: ClubPagedList(
-      controller: _list,
-      emptyText: '등록된 공지가 없어요.',
-      itemBuilder: (notice) => ListTile(
-        leading: notice['pinned'] == true
-            ? const Icon(Icons.push_pin)
-            : const Icon(Icons.article_outlined),
-        title: Text(notice['title'] as String),
-        subtitle: Text(
-          '${notice['author_nickname']} · ${clubDate(notice['created_at'])} · 첨부 ${notice['attachment_count']}개',
-        ),
+  Widget _notice(ClubMap notice) {
+    final t = context.tokens;
+    final pinned = notice['pinned'] == true;
+    final files = (notice['attachment_count'] as num?)?.toInt() ?? 0;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: ClubGroup(
+        color: pinned ? t.soft : null,
+        padding: const EdgeInsets.fromLTRB(16, 14, 14, 16),
         onTap: () => _detail(notice['id'] as String),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                if (pinned) ...[
+                  ClubPill(
+                    context.tr('고정'),
+                    icon: RunlineIcon(RunlineIcons.pin, size: 13, color: t.ink),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                Expanded(
+                  child: Text(
+                    '${clubDate(notice['created_at'])} · ${notice['author_nickname']}${files > 0 ? context.tr(' · 첨부 {0}개', {'0': files}) : ''}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: t.secondary, fontSize: 13),
+                  ),
+                ),
+                RunlineIcon(
+                  RunlineIcons.chevronRight,
+                  size: 16,
+                  strokeWidth: 2.2,
+                  color: t.tertiary,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              notice['title'] as String,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: t.label,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Scaffold(
+      backgroundColor: t.bg,
+      appBar: clubAppBar(
+        context,
+        context.tr('공지'),
+        actions: [
+          if (widget.owner)
+            IconButton(
+              tooltip: context.tr('공지 작성'),
+              onPressed: _create,
+              icon: RunlineIcon(RunlineIcons.pencil, size: 22, color: t.tint),
+            ),
+        ],
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: AppLayout.maxContentWidth,
+          ),
+          child: ClubPagedList(
+            controller: _list,
+            emptyText: context.tr('등록된 공지가 없어요.'),
+            itemBuilder: _notice,
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class ClubNoticeDetailScreen extends StatefulWidget {
@@ -177,7 +239,11 @@ class _ClubNoticeDetailScreenState extends State<ClubNoticeDetailScreen> {
     } else if (action == 'file') {
       await _addFile();
     } else if (action == 'delete') {
-      if (!await confirmClubAction(context, '공지 삭제', '이 공지와 첨부파일을 삭제할까요?')) {
+      if (!await confirmClubAction(
+        context,
+        context.tr('공지 삭제'),
+        context.tr('이 공지와 첨부파일을 삭제할까요?'),
+      )) {
         return;
       }
       if (!mounted) return;
@@ -219,8 +285,8 @@ class _ClubNoticeDetailScreenState extends State<ClubNoticeDetailScreen> {
   Future<void> _remove(ClubMap file) async {
     if (!await confirmClubAction(
       context,
-      '첨부파일 삭제',
-      '${file['filename']} 파일을 삭제할까요?',
+      context.tr('첨부파일 삭제'),
+      context.tr('{0} 파일을 삭제할까요?', {'0': file['filename']}),
     )) {
       return;
     }
@@ -243,7 +309,7 @@ class _ClubNoticeDetailScreenState extends State<ClubNoticeDetailScreen> {
               Align(
                 alignment: Alignment.centerRight,
                 child: IconButton(
-                  tooltip: '닫기',
+                  tooltip: context.tr('닫기'),
                   onPressed: () => Navigator.pop(context),
                   icon: const Icon(Icons.close),
                 ),
@@ -272,27 +338,43 @@ class _ClubNoticeDetailScreenState extends State<ClubNoticeDetailScreen> {
     return PopScope(
       canPop: !_busy,
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text('공지 상세'),
+        backgroundColor: context.tokens.bg,
+        appBar: clubAppBar(
+          context,
+          context.tr('공지 상세'),
           actions: [
             if (_owner && notice != null)
               PopupMenuButton<String>(
-                tooltip: '공지 관리',
+                tooltip: context.tr('공지 관리'),
                 enabled: !_busy,
                 onSelected: _menu,
                 itemBuilder: (_) => [
-                  const PopupMenuItem(value: 'edit', child: Text('공지 수정')),
+                  PopupMenuItem(
+                    value: 'edit',
+                    child: Text(context.tr('공지 수정')),
+                  ),
                   PopupMenuItem(
                     value: 'pin',
                     child: Text(
-                      notice['pinned'] == true ? '상단 고정 해제' : '상단 고정',
+                      notice['pinned'] == true
+                          ? context.tr('상단 고정 해제')
+                          : context.tr('상단 고정'),
                     ),
                   ),
                   if (attachments.length < 5) ...[
-                    const PopupMenuItem(value: 'photos', child: Text('사진 추가')),
-                    const PopupMenuItem(value: 'file', child: Text('문서 첨부')),
+                    PopupMenuItem(
+                      value: 'photos',
+                      child: Text(context.tr('사진 추가')),
+                    ),
+                    PopupMenuItem(
+                      value: 'file',
+                      child: Text(context.tr('문서 첨부')),
+                    ),
                   ],
-                  const PopupMenuItem(value: 'delete', child: Text('공지 삭제')),
+                  PopupMenuItem(
+                    value: 'delete',
+                    child: Text(context.tr('공지 삭제')),
+                  ),
                 ],
               ),
           ],
@@ -307,16 +389,46 @@ class _ClubNoticeDetailScreenState extends State<ClubNoticeDetailScreen> {
                   padding: const EdgeInsets.all(20),
                   physics: const AlwaysScrollableScrollPhysics(),
                   children: [
-                    if (notice['pinned'] == true) const Text('📌 고정 공지'),
+                    if (notice['pinned'] == true)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: ClubPill(
+                            context.tr('고정 공지'),
+                            icon: RunlineIcon(
+                              RunlineIcons.pin,
+                              size: 13,
+                              color: context.tokens.ink,
+                            ),
+                          ),
+                        ),
+                      ),
                     Text(
                       notice['title'] as String,
-                      style: Theme.of(context).textTheme.headlineSmall,
+                      style: TextStyle(
+                        color: context.tokens.label,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
+                    const SizedBox(height: 4),
                     Text(
                       '${notice['author_nickname']} · ${clubDate(notice['created_at'])}',
+                      style: TextStyle(
+                        color: context.tokens.secondary,
+                        fontSize: 13,
+                      ),
                     ),
                     const SizedBox(height: 16),
-                    SelectableText(notice['content'] as String),
+                    SelectableText(
+                      notice['content'] as String,
+                      style: TextStyle(
+                        color: context.tokens.label,
+                        fontSize: 16,
+                        height: 1.5,
+                      ),
+                    ),
                     const Divider(height: 32),
                     for (final file in attachments) ...[
                       if (file['image_url'] != null)
@@ -343,13 +455,13 @@ class _ClubNoticeDetailScreenState extends State<ClubNoticeDetailScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             IconButton(
-                              tooltip: '첨부파일 저장',
+                              tooltip: context.tr('첨부파일 저장'),
                               onPressed: _busy ? null : () => _download(file),
                               icon: const Icon(Icons.download_outlined),
                             ),
                             if (_owner)
                               IconButton(
-                                tooltip: '첨부파일 삭제',
+                                tooltip: context.tr('첨부파일 삭제'),
                                 onPressed: _busy ? null : () => _remove(file),
                                 icon: const Icon(Icons.delete_outline),
                               ),

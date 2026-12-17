@@ -4,6 +4,7 @@ import '../../shared/media/runline_api.dart';
 import '../../shared/media/image_optimizer.dart';
 import '../../shared/media/image_picker_field.dart';
 import 'club_ui.dart';
+import '../../app/app_strings.dart';
 
 class ClubNoticeEditorScreen extends StatefulWidget {
   const ClubNoticeEditorScreen({
@@ -53,7 +54,7 @@ class _ClubNoticeEditorScreenState extends State<ClubNoticeEditorScreen> {
   Future<void> _save() async {
     if (_saving || _preparing || !_form.currentState!.validate()) return;
     if (widget.attachmentsOnly && _images.isEmpty) {
-      setState(() => _error = '추가할 사진을 선택해주세요.');
+      setState(() => _error = context.tr('추가할 사진을 선택해주세요.'));
       return;
     }
     setState(() {
@@ -105,10 +106,10 @@ class _ClubNoticeEditorScreenState extends State<ClubNoticeEditorScreen> {
         appBar: AppBar(
           title: Text(
             widget.attachmentsOnly
-                ? '공지 사진 추가'
+                ? context.tr('공지 사진 추가')
                 : widget.notice == null
-                ? '공지 작성'
-                : '공지 수정',
+                ? context.tr('공지 작성')
+                : context.tr('공지 수정'),
           ),
         ),
         body: Form(
@@ -121,29 +122,35 @@ class _ClubNoticeEditorScreenState extends State<ClubNoticeEditorScreen> {
                   controller: _title,
                   enabled: !_saving && !_textSaved,
                   maxLength: 100,
-                  decoration: const InputDecoration(labelText: '공지 제목'),
-                  validator: (value) =>
-                      value?.trim().isNotEmpty == true ? null : '제목을 입력해주세요.',
+                  decoration: InputDecoration(labelText: context.tr('공지 제목')),
+                  validator: (value) => value?.trim().isNotEmpty == true
+                      ? null
+                      : context.tr('제목을 입력해주세요.'),
                 ),
                 TextFormField(
                   controller: _content,
                   enabled: !_saving && !_textSaved,
                   maxLength: 10000,
                   maxLines: 6,
-                  decoration: const InputDecoration(labelText: '공지 내용'),
-                  validator: (value) =>
-                      value?.trim().isNotEmpty == true ? null : '내용을 입력해주세요.',
+                  decoration: InputDecoration(labelText: context.tr('공지 내용')),
+                  validator: (value) => value?.trim().isNotEmpty == true
+                      ? null
+                      : context.tr('내용을 입력해주세요.'),
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('상단 고정'),
+                  title: Text(context.tr('상단 고정')),
                   value: _pinned,
                   onChanged: _saving || _textSaved
                       ? null
                       : (value) => setState(() => _pinned = value),
                 ),
               ],
-              Text('사진·문서를 합쳐 최대 5개까지 첨부할 수 있어요. 현재 첨부: $count개'),
+              Text(
+                context.tr('사진·문서를 합쳐 최대 5개까지 첨부할 수 있어요. 현재 첨부: {0}개', {
+                  '0': count,
+                }),
+              ),
               const SizedBox(height: 12),
               if (available > 0)
                 UploadImagePicker(
@@ -164,15 +171,18 @@ class _ClubNoticeEditorScreenState extends State<ClubNoticeEditorScreen> {
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               if (_textSaved)
-                const Text('공지 본문은 저장됐어요. 사진 업로드 실패 시 다시 시도할 수 있어요.'),
+                Text(context.tr('공지 본문은 저장됐어요. 사진 업로드 실패 시 다시 시도할 수 있어요.')),
               FilledButton(
                 onPressed: _saving || _preparing ? null : _save,
                 child: Text(
                   _saving
-                      ? '저장 중… $_uploaded / ${_images.length}'
+                      ? context.tr('저장 중… {0} / {1}', {
+                          '0': _uploaded,
+                          '1': _images.length,
+                        })
                       : _textSaved
-                      ? '사진 업로드 다시 시도'
-                      : '저장',
+                      ? context.tr('사진 업로드 다시 시도')
+                      : context.tr('저장'),
                 ),
               ),
             ],

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../app/app_colors.dart';
 import '../../app/app_spacing.dart';
+import '../../app/runline_tokens.dart';
 
 class StatMetric extends StatelessWidget {
   const StatMetric({super.key, required this.label, required this.value, this.unit});
@@ -12,25 +12,27 @@ class StatMetric extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
+    final t = context.tokens;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: textTheme.bodySmall),
+        Text(label, style: TextStyle(color: t.secondary, fontSize: 13)),
         const SizedBox(height: AppSpacing.xxs),
         RichText(
           text: TextSpan(
             text: value,
-            style: textTheme.titleMedium?.copyWith(
+            style: TextStyle(
               fontSize: 20,
-              fontWeight: FontWeight.w800,
-              color: AppColors.text,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.3,
+              color: t.label,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
             children: [
               if (unit != null)
                 TextSpan(
                   text: ' $unit',
-                  style: textTheme.bodySmall?.copyWith(color: AppColors.subText),
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: t.secondary),
                 ),
             ],
           ),

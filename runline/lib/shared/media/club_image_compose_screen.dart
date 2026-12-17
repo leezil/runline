@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'image_optimizer.dart';
 import 'image_picker_field.dart';
 import 'runline_api.dart';
+import '../../app/app_strings.dart';
 
 enum ClubImageComposeKind { clubCreate, notice, avatar, clubCover }
 
@@ -42,10 +43,10 @@ class _ClubImageComposeScreenState extends State<ClubImageComposeScreen> {
     ClubImageComposeKind.notice => UploadImagePurpose.clubNotice,
   };
   String get _label => switch (widget.kind) {
-    ClubImageComposeKind.clubCreate => '클럽 만들기',
-    ClubImageComposeKind.notice => '공지 작성',
-    ClubImageComposeKind.avatar => '프로필 사진 변경',
-    ClubImageComposeKind.clubCover => '클럽 사진 변경',
+    ClubImageComposeKind.clubCreate => context.tr('클럽 만들기'),
+    ClubImageComposeKind.notice => context.tr('공지 작성'),
+    ClubImageComposeKind.avatar => context.tr('프로필 사진 변경'),
+    ClubImageComposeKind.clubCover => context.tr('클럽 사진 변경'),
   };
   @override
   void dispose() {
@@ -58,7 +59,7 @@ class _ClubImageComposeScreenState extends State<ClubImageComposeScreen> {
   Future<void> _save() async {
     if (_saving || _preparing || !_form.currentState!.validate()) return;
     if (_imageOnly && _images.isEmpty) {
-      setState(() => _error = '사진을 선택해주세요.');
+      setState(() => _error = context.tr('사진을 선택해주세요.'));
       return;
     }
     setState(() {
@@ -115,8 +116,8 @@ class _ClubImageComposeScreenState extends State<ClubImageComposeScreen> {
       if (mounted) {
         setState(
           () => _error = error is RunlineApiException
-              ? error.message
-              : '저장하지 못했어요. 다시 시도해주세요.',
+              ? tr(error.message)
+              : context.tr('저장하지 못했어요. 다시 시도해주세요.'),
         );
       }
     } finally {
@@ -143,21 +144,22 @@ class _ClubImageComposeScreenState extends State<ClubImageComposeScreen> {
                     : 100,
                 decoration: InputDecoration(
                   labelText: widget.kind == ClubImageComposeKind.clubCreate
-                      ? '클럽 이름'
-                      : '제목',
+                      ? context.tr('클럽 이름')
+                      : context.tr('제목'),
                 ),
-                validator: (value) =>
-                    value?.trim().isNotEmpty == true ? null : '입력해주세요.',
+                validator: (value) => value?.trim().isNotEmpty == true
+                    ? null
+                    : context.tr('입력해주세요.'),
               ),
               if (widget.kind == ClubImageComposeKind.clubCreate)
                 TextFormField(
                   controller: _region,
                   enabled: !_saving && _createdId == null,
                   maxLength: 100,
-                  decoration: const InputDecoration(labelText: '활동 지역'),
+                  decoration: InputDecoration(labelText: context.tr('활동 지역')),
                   validator: (value) => value?.trim().isNotEmpty == true
                       ? null
-                      : '활동 지역을 입력해주세요.',
+                      : context.tr('활동 지역을 입력해주세요.'),
                 ),
               TextFormField(
                 controller: _content,
@@ -166,11 +168,11 @@ class _ClubImageComposeScreenState extends State<ClubImageComposeScreen> {
                 maxLength: widget.kind == ClubImageComposeKind.clubCreate
                     ? 2000
                     : 10000,
-                decoration: const InputDecoration(labelText: '내용'),
+                decoration: InputDecoration(labelText: context.tr('내용')),
                 validator: (value) =>
                     widget.kind == ClubImageComposeKind.notice &&
                         value?.trim().isNotEmpty != true
-                    ? '내용을 입력해주세요.'
+                    ? context.tr('내용을 입력해주세요.')
                     : null,
               ),
               const SizedBox(height: 16),
@@ -194,7 +196,12 @@ class _ClubImageComposeScreenState extends State<ClubImageComposeScreen> {
             if (_saving)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: Text('저장 중… $_uploaded / ${_images.length}'),
+                child: Text(
+                  context.tr('저장 중… {0} / {1}', {
+                    '0': _uploaded,
+                    '1': _images.length,
+                  }),
+                ),
               ),
             if (_error != null)
               Padding(
@@ -206,7 +213,9 @@ class _ClubImageComposeScreenState extends State<ClubImageComposeScreen> {
               ),
             FilledButton(
               onPressed: _saving || _preparing ? null : _save,
-              child: Text(_createdId == null ? '저장' : '다시 시도'),
+              child: Text(
+                _createdId == null ? context.tr('저장') : context.tr('다시 시도'),
+              ),
             ),
           ],
         ),
@@ -242,7 +251,9 @@ Future<void> openClubImageComposer(
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            error is RunlineApiException ? error.message : '클럽 정보를 불러오지 못했어요.',
+            error is RunlineApiException
+                ? tr(error.message)
+                : context.tr('클럽 정보를 불러오지 못했어요.'),
           ),
         ),
       );
