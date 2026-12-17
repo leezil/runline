@@ -43,6 +43,7 @@ GpsPoint point(
 void main() {
   for (final useBack in [false, true]) {
     testWidgets('completed course returns to home (back: $useBack)', (tester) async {
+      final history = FakeRunningHistory();
       final navigator = GlobalKey<NavigatorState>();
       final source = FakeRunningLocation();
       await tester.pumpWidget(MaterialApp(
@@ -57,7 +58,7 @@ void main() {
         builder: (_) => RunningScreen(
           selectedRoute: course(),
           location: source,
-          history: FakeRunningHistory(),
+          history: history,
         ),
       ));
       await tester.pumpAndSettle();
@@ -65,6 +66,8 @@ void main() {
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pumpAndSettle();
       expect(find.text('러닝 결과'), findsOneWidget);
+      expect(find.text('다음에 다시 도전해봐요!'), findsOneWidget);
+      expect(history.records, isEmpty);
       expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, '확인')).onPressed, isNotNull);
       if (useBack) {
         await tester.binding.handlePopRoute();
@@ -114,7 +117,7 @@ void main() {
     },
   );
   test(
-    'free run has no route logic, persists and restores segmented GPS',
+    'free run stores segmented GPS only on finish',
     () async {
       final source = FakeRunningLocation(), repository = FakeRunningHistory();
       var now = epoch;
@@ -141,27 +144,37 @@ void main() {
       source.controller.add(point(510, 6));
       expect(run.trackSegments, hasLength(2));
       expect(run.measurement.distanceMeters, closeTo(20, .1));
-      recorder.checkpoint();
+      expect(repository.records, isEmpty);
+      await run.finish();
       await recorder.flush();
-      final saved = (await repository.list(finished: false)).single;
+      final saved = (await repository.list(finished: true)).single;
       expect(saved.route, isNull);
       expect(saved.passage, isNull);
       expect(saved.segmentStarts, [0, 2]);
       recorder.dispose();
       run.dispose();
-      final restored = RunningController(
-        location: source,
-        timer: RunningTimer(now: () => Duration.zero),
-      );
-      restored.restore(saved);
-      expect(restored.timer.status, RunningStatus.paused);
-      expect(restored.trackSegments, hasLength(2));
-      expect(restored.currentPosition, isNull);
-      expect(restored.navigation, isNull);
-      restored.dispose();
       await source.controller.close();
     },
   );
+  test('a fully traversed route saves one finished activity', () async {
+    final source = FakeRunningLocation();
+    final history = FakeRunningHistory();
+    var now = epoch;
+    final route = course();
+    final run = RunningController(location: source, route: route, timer: RunningTimer(), now: () => now);
+    final recorder = RunningSessionRecorder(run: run, route: route, repository: history);
+    await run.startOrResume();
+    for (var i = 0; i <= 100; i += 10) {
+      now = epoch.add(Duration(seconds: i ~/ 5));
+      source.controller.add(point(i.toDouble(), i ~/ 5));
+    }
+    await run.finish();
+    await recorder.flush();
+    expect(history.records.values.single.courseCompleted, true);
+    recorder.dispose();
+    run.dispose();
+    await source.controller.close();
+  });
   test('filtered jumps never move marker, trail or passage; poor accuracy breaks passage', () async {
     final source = FakeRunningLocation();
     var now = epoch;

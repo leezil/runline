@@ -48,8 +48,7 @@ void main() {
       gps.controller.add(GpsPoint(37.2801, 127.01, 3, now));
       await tester.pump(const Duration(seconds: 5));
       expect(timer.status, RunningStatus.running);
-      expect(history.records.values.single.points.length, 2);
-      expect(history.records.values.single.activeTime, elapsed);
+      expect(history.records, isEmpty);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pump();
       expect(gps.subscriptions, 1);
@@ -86,6 +85,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(gps.cancellations, 1);
       expect(history.records.values.single.isFinished, true);
+      expect(history.records.values.single.points.length, 2);
+      expect(history.records.values.single.activeTime, elapsed);
       await tester.pumpWidget(const SizedBox.shrink());
     },
     variant: TargetPlatformVariant.only(TargetPlatform.android),

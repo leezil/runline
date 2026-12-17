@@ -307,7 +307,14 @@ class _ActivityScreenState extends State<ActivityScreen> {
         if (periodRecords.isEmpty) const Text('이 기간에 완료한 러닝이 없습니다.'),
         for (final record in periodRecords)
           ListTile(
-            title: Text(record.route?.name ?? '자유 러닝'),
+            title: Text(
+              record.route?.name ??
+                  switch (record.goalAchieved) {
+                    true => '목표 러닝 · 달성',
+                    false => '목표 러닝 · 미달성',
+                    null => '자유 러닝',
+                  },
+            ),
             subtitle: Text(
               '${MaterialLocalizations.of(context).formatCompactDate(record.startedAt.toLocal())}'
               ' · ${(record.distanceMeters / 1000).toStringAsFixed(2)} km',

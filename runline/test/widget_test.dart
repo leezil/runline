@@ -89,7 +89,7 @@ void main() {
     await tester.tap(find.text('월'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
-      find.text('자유 러닝'),
+      find.text('목표 러닝 · 미달성'),
       200,
       scrollable: find
           .descendant(
@@ -98,7 +98,7 @@ void main() {
           )
           .first,
     );
-    await tester.tap(find.text('자유 러닝'));
+    await tester.tap(find.text('목표 러닝 · 미달성'));
     await tester.pumpAndSettle();
     expect(find.text('러닝 기록 상세'), findsOneWidget);
   });
