@@ -4,6 +4,8 @@ import '../../app/app_colors.dart';
 import '../../shared/widgets/runline_map_view.dart';
 import 'recommended_route.dart';
 import '../route_generation/route_api.dart';
+import '../route/saved_routes.dart';
+import '../route/route_title_dialog.dart';
 import '../running/running_screen.dart';
 import '../running/running_goal.dart';
 
@@ -14,6 +16,7 @@ class RouteRecommendationScreen extends StatefulWidget {
     required this.input,
     this.routes,
     this.result,
+    this.savedRoutes,
   });
 
   final RouteGenerationInput input;
@@ -21,6 +24,7 @@ class RouteRecommendationScreen extends StatefulWidget {
   /// Null is the explicit developer preview; an empty API result stays empty.
   final List<RecommendedRoute>? routes;
   final RouteResult? result;
+  final SavedRoutes? savedRoutes;
 
   @override
   State<RouteRecommendationScreen> createState() =>
@@ -36,6 +40,37 @@ class _RouteRecommendationScreenState extends State<RouteRecommendationScreen> {
   );
   late RecommendedRoute? _selection = _routes.firstOrNull;
   RecommendedRoute get _selectedRoute => _selection!;
+  bool _saving = false;
+
+  bool get _canUseRoute =>
+      !_preview &&
+      _selection?.canRun == true &&
+      widget.result?.source != 'synthetic';
+
+  Future<void> _saveRoute() async {
+    final route = _selectedRoute;
+    final title = await showRouteTitleDialog(
+      context,
+      initialTitle: route.name,
+      editing: false,
+    );
+    if (!mounted || title == null) return;
+    setState(() => _saving = true);
+    String message;
+    try {
+      final added = await (widget.savedRoutes ?? SavedRoutes.instance).save(
+        route,
+        title: title,
+      );
+      message = added ? '저장한 루트에 추가했어요.' : '이미 저장한 루트예요.';
+    } catch (_) {
+      message = '루트를 저장하지 못했어요. 다시 시도해 주세요.';
+    }
+    if (!mounted) return;
+    setState(() => _saving = false);
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -143,23 +178,36 @@ class _RouteRecommendationScreenState extends State<RouteRecommendationScreen> {
       top: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-        child: FilledButton(
-          key: const Key('route-running-start'),
-          onPressed:
-              _preview ||
-                  _selection == null ||
-                  !_selectedRoute.canRun ||
-                  widget.result?.source == 'synthetic'
-              ? null
-              : () => Navigator.of(context).push<void>(
-                  MaterialPageRoute(
-                    builder: (_) => RunningScreen(
-                      selectedRoute: _selectedRoute,
-                      goal: RunningGoal.distance(_selectedRoute.distanceKm),
-                    ),
-                  ),
+        child: Row(
+          children: [
+            if (_canUseRoute) ...[
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: _saving ? null : _saveRoute,
+                  child: Text(_saving ? '저장 중' : '루트 저장'),
                 ),
-          child: const Text('이 코스로 달리기'),
+              ),
+              const SizedBox(width: 8),
+            ],
+            Expanded(
+              child: FilledButton(
+                key: const Key('route-running-start'),
+                onPressed: !_canUseRoute
+                    ? null
+                    : () => Navigator.of(context).push<void>(
+                        MaterialPageRoute(
+                          builder: (_) => RunningScreen(
+                            selectedRoute: _selectedRoute,
+                            goal: RunningGoal.distance(
+                              _selectedRoute.distanceKm,
+                            ),
+                          ),
+                        ),
+                      ),
+                child: const Text('이 코스로 달리기'),
+              ),
+            ),
+          ],
         ),
       ),
     ),

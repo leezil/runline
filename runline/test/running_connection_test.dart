@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sembast/sembast_memory.dart';
+import 'package:runline/features/route/route_screen.dart';
+import 'package:runline/features/route/saved_routes.dart';
 import 'package:runline/features/route_generation/route_api.dart';
 import 'package:runline/features/route_recommendation/recommended_route.dart';
 import 'package:runline/features/route_recommendation/route_recommendation_screen.dart';
@@ -13,6 +16,118 @@ import 'route_api_test.dart' as fixtures;
 import 'running_history_test.dart' show historyFixture;
 
 void main() {
+  testWidgets(
+    'a generated route can be saved before running and started from My Routes',
+    (tester) async {
+      final database = (await tester.runAsync(
+        () => databaseFactoryMemory.openDatabase('saved-routes'),
+      ))!;
+      addTearDown(database.close);
+      final savedRoutes = SavedRoutes(openDatabase: () async => database);
+      final navigator = GlobalKey<NavigatorState>();
+      final routes = parseRoutes(fixtures.responseBody([fixtures.candidate()]));
+      final other = parseRoutes(
+        fixtures.responseBody([
+          {
+            ...fixtures.candidate(),
+            'geometry': {
+              'type': 'LineString',
+              'coordinates': [
+                [127.1, 37.5],
+                [127.2, 37.6],
+              ],
+            },
+          },
+        ]),
+      ).single;
+      expect(await tester.runAsync(() => savedRoutes.save(other)), isTrue);
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: navigator,
+          home: Scaffold(body: RouteScreen(savedRoutes: savedRoutes)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      navigator.currentState!.push<void>(
+        MaterialPageRoute(
+          builder: (_) => RouteRecommendationScreen(
+            input: RouteGenerationInput(
+              drawing: fixtures.sampleDrawing(),
+              minDistanceKm: 4,
+              maxDistanceKm: 8,
+            ),
+            routes: routes,
+            result: routes,
+            savedRoutes: savedRoutes,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('루트 저장'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField), '   ');
+      await tester.tap(find.text('저장'));
+      await tester.pumpAndSettle();
+      expect(find.text('제목을 입력해 주세요.'), findsOneWidget);
+      await tester.enterText(find.byType(TextFormField), ' 아침 코스 ');
+      await tester.tap(find.text('저장'));
+      await tester.pumpAndSettle();
+      expect(find.text('저장한 루트에 추가했어요.'), findsOneWidget);
+      expect(
+        await tester.runAsync(() => savedRoutes.save(routes.single)),
+        isFalse,
+      );
+      navigator.currentState!.pop();
+      await tester.pumpAndSettle();
+      final cards = find.descendant(
+        of: find.byType(GridView),
+        matching: find.byType(Card),
+      );
+      expect(cards, findsNWidgets(2));
+      final left = cards.first;
+      final right = cards.last;
+      expect(tester.getTopLeft(left).dy, tester.getTopLeft(right).dy);
+      expect(tester.getTopLeft(left).dx, lessThan(tester.getTopLeft(right).dx));
+      for (final card in [left, right]) {
+        expect(
+          find.descendant(
+            of: card,
+            matching: find.byWidgetPredicate(
+              (widget) => widget is CustomPaint && widget.painter != null,
+            ),
+          ),
+          findsOneWidget,
+        );
+      }
+      await tester.tap(left);
+      await tester.pumpAndSettle();
+      expect(find.text('아침 코스'), findsOneWidget);
+      await tester.tap(find.byTooltip('루트 제목 수정'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField), '저녁 코스');
+      await tester.tap(find.text('저장'));
+      await tester.pumpAndSettle();
+      expect(find.text('저녁 코스'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('저녁 코스'), findsOneWidget);
+      await tester.tap(find.text('저녁 코스'));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<RunlineMapView>(find.byType(RunlineMapView))
+            .routeCoordinates,
+        routes.single.coordinates,
+      );
+      await tester.tap(find.text('이 코스로 달리기'));
+      await tester.pumpAndSettle();
+      final run = tester.widget<RunningScreen>(find.byType(RunningScreen));
+      expect(run.selectedRoute?.name, '저녁 코스');
+      expect(run.selectedRoute?.coordinates, routes.single.coordinates);
+      expect(run.selectedRoute?.distanceKm, routes.single.distanceKm);
+    },
+  );
+
   testWidgets(
     'API selection hands the same snapshot and lon/lat conversion to running map',
     (tester) async {

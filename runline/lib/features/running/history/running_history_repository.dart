@@ -18,15 +18,15 @@ class RunningHistory {
 
   static Future<Database>? _database;
   static final _accounts = <String, CloudRunningHistory>{};
+  static Future<Database> openLocalDatabase() =>
+      _database ??= platform.openDatabase().onError((error, stack) {
+        _database = null;
+        Error.throwWithStackTrace(error!, stack);
+      });
+
   static Future<RunningHistoryRepository> _openLocal() async {
     final owner = RunlineAuth.instance.userId;
-    final db = await (_database ??= platform.openDatabase().onError((
-      error,
-      stack,
-    ) {
-      _database = null;
-      Error.throwWithStackTrace(error!, stack);
-    }));
+    final db = await openLocalDatabase();
     if (owner == null) return RunningHistoryRepository(db);
     return _accounts.putIfAbsent(owner, () => CloudRunningHistory(db, owner));
   }
